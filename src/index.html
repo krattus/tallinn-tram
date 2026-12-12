@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tallinn Tram · T3 to Kadriorg</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071324">
+<link rel="preload" href="tallinn.webp" as="image">
+<link rel="preload" href="normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<main>
+<div id="world"></div>
+<section id="menu">
+  <div id="title">
+    <div class="kicker"><i></i>ESTONIA</div>
+    <h1 aria-label="Tallinn Tram"><span>TALLINN</span><span>TRAM</span></h1>
+    <div class="lineName"><strong class="lineBadge">T3</strong><span id="origin">Tondi</span><i data-icon="link"></i>Kadriorg</div>
+    <div class="startRow"><button id="start" class="primary"><i data-icon="play"></i>Start shift</button><button id="help" class="glass"><i data-icon="book"></i>How to play</button></div>
+  </div>
+  <div id="menuFoot">
+    <button id="timetable" class="glass"><i data-icon="map"></i>Route map <span id="length"></span></button>
+    <button id="album" class="glass"><i data-icon="stamp"></i>Stamp book <strong id="stampTotal">0 / 4</strong></button>
+  </div>
+</section>
+<section id="game" hidden>
+  <div id="cab" hidden>
+    <svg preserveAspectRatio="none" viewBox="0 0 1440 900">
+      <defs>
+        <linearGradient id="metal"><stop stop-color="#0b0c19"/><stop offset=".3" stop-color="#454b60"/><stop offset=".37" stop-color="#202739"/><stop offset=".74" stop-color="#383949"/><stop offset="1" stop-color="#080e1a"/></linearGradient>
+        <linearGradient id="ledge" x2="0%" y2="100%"><stop stop-color="#535366"/><stop offset=".07" stop-color="#343443"/><stop offset=".28" stop-color="#151b28"/><stop offset="1" stop-color="#070c16"/></linearGradient>
+      </defs>
+      <path fill="url(#metal)" stroke="#111525" stroke-width="14" fill-rule="evenodd" d="M-20 -20H1460V930H-20Z M81 15 Q57 15 55 40 L21 700 Q21 746 57 746 H1383 Q1419 746 1419 700 L1385 40 Q1383 15 1359 15Z"/>
+      <path d="M1420 741L1031 643 M1420 748 L1035 653M891 612L1170 678" fill="none" stroke="#111724" stroke-width="7"/>
+      <path d="M1388 732L1031 643 M891 609L1169 675" fill="none" stroke="#51515b" stroke-width="2"/>
+      <path d="M0 710L1440 710V920H0Z" fill="url(#ledge)" stroke="#10121f" stroke-width="6"/>
+      <path d="M0 739H1440" stroke="#5b5861" stroke-width="3"/>
+    </svg>
+  </div>
+  <button id="stopInfo" class="hud" title="Route map (R)">
+    <span id="badge"></span>
+    <div><div class="caption" id="next"></div><div id="stationName"></div></div>
+    <div id="schedule"></div>
+  </button>
+  <div id="rightInfo" class="hud"><i data-icon="clock"></i><span id="clock"></span><i data-icon="users"></i><span id="pax"></span></div>
+  <div id="notices"><div id="notice"></div><div id="bonus"></div></div>
+  <div id="bottom">
+    <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+    <div id="panel">
+      <div class="meter plate">
+        <div class="dial">
+          <svg viewBox="0 0 180 146" aria-hidden="true">
+            <path class="arc" d="M25.05 126.5 A75 75 0 1 1 154.95 126.5"/>
+            <path class="arc" id="sweep" d="M25.05 126.5 A75 75 0 1 1 154.95 126.5" pathLength="100"/>
+            <g id="ticks"></g>
+            <path id="limitMark" d="M85 4H95L90 16Z" fill="#ff795b"/>
+            <path id="needle" d="M87 10H93L90 33Z" fill="#fff"/>
+          </svg>
+          <div class="speed"><strong id="velocity">0</strong><span>km/h</span></div>
+          <div id="handle"></div>
+        </div>
+        <div class="readouts">
+          <span id="limit" aria-label="Speed limit">65</span>
+          <strong id="gear">N</strong>
+        </div>
+      </div>
+      <div id="centre">
+        <div id="advice" class="hud"></div>
+        <div id="actions" class="plate">
+          <button id="horn"><i data-icon="horn"></i><span>Bell</span><kbd>H</kbd></button>
+          <button id="doors"><i data-icon="doors"></i><span>Open doors</span><kbd>Space</kbd></button>
+        </div>
+      </div>
+      <div id="master" class="plate" role="slider" aria-label="Tram power and brake lever"
+           aria-orientation="vertical" aria-valuemin="-8" aria-valuemax="5" aria-valuenow="0"
+           aria-valuetext="Neutral" aria-disabled="true" aria-keyshortcuts="W S N B" tabindex="-1">
+        <div class="legend braking" aria-hidden="true">Brake <kbd>S</kbd></div>
+        <div class="rail" aria-hidden="true">
+          <div class="gate"><div class="arm"></div></div>
+          <div class="grip"><div class="rubber"><i></i></div></div>
+        </div>
+        <div class="legend traction" aria-hidden="true">Power <kbd>W</kbd></div>
+      </div>
+    </div>
+    <div id="progress"><b></b></div>
+  </div>
+</section>
+<div id="utility">
+  <button id="view" hidden aria-label="Change camera (C)" title="Change camera (C)" data-icon="cam"></button>
+  <button id="sound" aria-label="Mute sound (M)" title="Mute sound (M)" data-icon="sound"></button>
+  <button id="expand" aria-label="Full screen (F)" title="Full screen (F)" data-icon="expand"></button>
+  <button id="pause" hidden aria-label="Pause (Esc)" title="Pause (Esc)" data-icon="pause"></button>
+</div>
+<div id="loading" hidden><div class="lineBadge">T3</div><strong>Preparing the tram…</strong></div>
+<dialog id="modal"></dialog>
+</main>
+<script src="game.js"></script>
+</body></html>

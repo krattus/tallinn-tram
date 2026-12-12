@@ -1,0 +1,280 @@
+import {chart} from './map.js'
+import {Service,route,secrets,clamp,clock} from './service.js'
+import {automaticNotch,effort,fullBrake,fullPower,masterController,notchName} from './controller.js'
+import {speedometer} from './dial.js'
+import {AudioCab} from './sound.js'
+import {createWorld,cameras} from './world.js'
+import {icon} from './icons.js'
+const $=id=>document.getElementById(id),modal=$('modal')
+document.querySelectorAll('[data-icon]').forEach(o=>o.innerHTML=icon(o.dataset.icon))
+let origin=0
+function setOrigin(i){
+ origin=i
+ $('origin').textContent=route[i].name
+ $('length').textContent=((route.at(-1).s-route[i].s)/1000).toFixed(1)+' km'
+}
+setOrigin(0)
+const audio=new AudioCab()
+const controller=masterController($('master'),neutral=>{
+ audio.detent(neutral)
+ if(auto){
+  auto=false
+  g.assist=assist
+  message('Manual control',1.5)
+ }
+})
+const dial=speedometer(document.querySelector('.dial'))
+let g,world,running=false,last=0,cam=0,defaultCam=0,pan=0,tilt=0,drag=null,assist=true,auto=false,autoDefault=false,album=[],best=0,loading=false
+try{
+ let save=JSON.parse(localStorage.getItem('tallinn-tram-v1')||'{}')
+ album=save.album||[];best=save.best||0
+ auto=autoDefault=save.auto??false;assist=save.assist??true;audio.mute=save.mute??false;audio.speech=save.speech??true
+}catch{}
+function save(){
+ try{localStorage.setItem('tallinn-tram-v1',JSON.stringify({album,best,auto:autoDefault,assist,mute:audio.mute,speech:audio.speech}))}catch{}
+ $('stampTotal').textContent=album.length+' / 4'
+ $('sound').innerHTML=icon(audio.mute?'mute':'sound')
+ $('sound').setAttribute('aria-label',$('sound').title=audio.mute?'Enable sound (M)':'Mute sound (M)')
+}
+save()
+function silent(){audio.mute=!audio.mute;audio.set(!modal.open);save();if(!audio.mute){audio.start();audio.tone(800,.35,.12)}}
+$('sound').onclick=silent
+function full(){
+ if(document.fullscreenElement)document.exitFullscreen?.()
+ else document.documentElement.requestFullscreen?.().catch(()=>{})
+}
+$('expand').onclick=full
+if(!document.fullscreenEnabled)$('expand').hidden=true
+document.onfullscreenchange=()=>{$('expand').innerHTML=icon(document.fullscreenElement?'shrink':'expand')}
+let until=-1,realUntil=0
+function message(t,d=2.5){$('notice').textContent=t;until=g.time+d;realUntil=performance.now()+d*1000}
+function camera(mode,notify=true){
+ cam=mode;pan=tilt=0;$('cab').hidden=mode!==0
+ if(notify)message(cameras[mode]+' view',1.4)
+}
+function cycle(){
+ let m=(cam+1)%(g.phase==='driving'?3:4)
+ if(m!==3)defaultCam=m
+ camera(m)
+}
+$('view').onclick=cycle
+function onEvent(type,k){
+ switch(type){
+ case 'opening':camera(3,false);audio.open(false);break
+ case 'boarding':audio.chime(g.i);break
+ case 'closing':audio.open(true);break
+ case 'depart':
+   camera(defaultCam,false)
+   message('Departed '+route[g.i-1].name+'  ·  +'+g.results.at(-1).score+' pts',2.8);break
+ case 'horn':audio.horn();break
+ case 'approach':audio.speak(g);break
+ case 'stamp':
+  if(!album.includes(k.name)){album.push(k.name);save()}
+  message('Stamp earned  ·  '+k.name+'  +100',4);audio.chime(1);break
+ case 'missed':audio.tone(220,.8,.21);break
+ case 'stopped':audio.tone(110,.4,.19);camera(3,false);break
+ case 'locked':message(g.phase==='driving'?'Stop at the platform to release the doors':'Wait for the doors and passengers',1.5);break
+ case 'finish':finish();break
+ }
+}
+function release(){controller.release();drag=null;pan=tilt=0}
+function modalScreen(title,html,back,init){
+ release();audio.set(false)
+ modal.innerHTML=(back?'<button class="close" aria-label="Close">'+icon('close')+'</button>':'')+'<h2>'+title+'</h2>'+html
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+ modal.oncancel=e=>{e.preventDefault();if(back)back()}
+ if(back)modal.querySelector('.close').onclick=back
+ init?.()
+}
+function close(){modal.close();last=performance.now();audio.set(running)}
+function settings(){
+ return '<label class="toggle">Conductor mode · automatic driving<input type="checkbox" id="auto" '+(auto?'checked':'')+'></label><label class="toggle">Precision stop assist<input type="checkbox" id="assist" '+(assist?'checked':'')+'></label><label class="toggle">Estonian announcements<input type="checkbox" id="speech" '+(audio.speech?'checked':'')+'></label>'
+}
+function connect(){
+ $('auto').onchange=()=>{auto=autoDefault=$('auto').checked;if(g)g.assist=assist||auto;controller.sync(false);save()}
+ $('assist').onchange=()=>{assist=$('assist').checked;if(g)g.assist=assist||auto;save()}
+ $('speech').onchange=()=>{audio.speech=$('speech').checked;save()}
+}
+function help(){
+ const back=running?pause:close
+ modalScreen('How to play','<p>Drive tram T3 from Tondi through central Tallinn to Kadriorg. The track follows the mapped route. Running times and speed limits are tuned for the game. Each stop is worth 500 points. Keep to the speed limit, arrive within three seconds and close the doors just before departure.</p>'+
+ '<p>After the doors close, pull the handle down for power (P1–P5) or push it up for braking (B1–B8). Drag the grip or tap a mark. The lever stays in place. Select N to coast.</p>'+
+ '<div class="notes"><div>Step toward power <kbd>W / ↑</kbd></div><div>Step toward braking <kbd>S / ↓</kbd></div><div>Coast in neutral <kbd>N</kbd></div><div>Full brake <kbd>B</kbd></div><div>Open or close doors <kbd>Space</kbd></div><div>Bell · collect a nearby stamp <kbd>H</kbd></div><div>Camera · drag the scene to look around <kbd>C</kbd></div><div>Route map <kbd>R</kbd></div><div>Pause and timetable <kbd>Esc</kbd></div></div>'+
+ '<p>Hold a key to move through several notches. The brake cue assumes full braking at B8. Below 15 km/h in the last 8 m, stop assist guides you onto the marker. With assist off, stop within 5 m. A missed stop can be corrected with Space for a time and score penalty.</p>'+
+ '<p>Conductor mode drives between stops while you handle the doors. Move the lever to drive manually for the rest of this shift. Announcements need an Estonian voice on your device.</p>'+settings()+
+ '<button class="primary" id="ok">Got it</button>',back,()=>{connect();$('ok').onclick=back})
+}
+$('help').onclick=help
+function stamps(){
+ const back=running?pause:close
+ modalScreen('Stamp book','<p>Ring the bell near each hidden landmark to collect its stamp and score 100 bonus points. Watch for a clue along the tracks.</p><div class="collection">'+secrets.map((k,i)=>{
+  let found=album.includes(k.name)
+  return '<div class="stamp '+(found?'won':'')+'"><span>'+(found?k.symbol:'?')+'</span>'+(found?k.name:'After '+route[k.after].name)+'</div>'
+ }).join('')+'</div><p>Collected '+album.length+' of 4 · Best shift '+best.toLocaleString()+' pts</p>',back)
+}
+$('album').onclick=stamps
+function mapScreen(){
+ const i=running?g.i:origin
+ const stopList=route.map(({name,s,arr},j)=>'<button data-stop="'+j+'" '+(running||j===route.length-1?'disabled ':'')+'class="'+(j===i?'active':'')+'"><span>'+String(j+1).padStart(2,'0')+'</span>'+name+'<span>'+(running?clock(arr):(s/1000).toFixed(2)+' km')+'</span></button>').join('')
+ modalScreen('T3 · Tondi to Kadriorg','<div class="routeView"><div class="mapView">'+chart(running?g.s:route[i].s,i)+
+ '<p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> via Geofabrik · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a><br>Download the <a download href="tracks.json">tracks</a>, <a download href="map.json">map</a> and <a download href="streets.json">street data</a>.</p></div>'+
+ '<div id="stopList"><p>'+(running?'Your tram is marked in red.':'Choose a starting stop for your shift.')+'</p>'+stopList+
+ '<button class="primary" id="closeMap">'+(running?'Resume':'Done')+'</button></div></div>',close,()=>{
+  $('closeMap').onclick=close
+  for(const btn of modal.querySelectorAll('[data-stop]:enabled'))btn.onclick=()=>{setOrigin(+btn.dataset.stop);close()}
+ })
+}
+$('timetable').onclick=$('stopInfo').onclick=mapScreen
+function pause(){
+ if(!running)return
+ modalScreen('Shift paused','<div class="pair topActions"><button id="quit" class="glass">End shift</button><button id="resume" class="primary">Resume</button></div><div class="notes times">'+route.map((st,i)=>i<g.origin?'':'<div class="'+(i===g.i?'accent':'')+'"><b>'+st.name+'</b><span>'+(i===g.origin?'Origin':clock(st.arr))+' &nbsp; / &nbsp; '+(i===route.length-1?'End of line':clock(st.dep))+'</span></div>').join('')+'</div>'+
+ '<p>Arrival / departure &nbsp; · &nbsp; '+g.score+' pts &nbsp; · &nbsp; '+g.total+' boarded</p>'+settings()+
+ '<div class="pair"><button id="instructions" class="glass">How to play</button><button id="book" class="glass">Stamp book</button></div>',close,()=>{
+  connect();$('resume').onclick=close;$('instructions').onclick=help;$('book').onclick=stamps
+  $('quit').onclick=()=>modalScreen('End shift?','<p>This run will end. Earned stamps stay in your book.</p><div class="pair"><button class="glass" id="quitYes">Main menu</button><button class="primary" id="quitNo">Keep playing</button></div>',pause,()=>{$('quitYes').onclick=menu;$('quitNo').onclick=close})
+ })
+}
+$('pause').onclick=pause
+function menu(){
+ running=false;auto=autoDefault;close();audio.set(false);$('game').hidden=true;$('menu').hidden=false
+ $('pause').hidden=$('view').hidden=true
+}
+function finish(){
+ running=false
+ best=Math.max(best,g.score);save()
+ const ratio=g.score/(500*g.results.length)
+ const grade=ratio>=.98?'S':ratio>=.87?'A':ratio>=.72?'B':'C'
+ modalScreen('Shift complete','<p class="accent">Grade '+grade+' &nbsp; · &nbsp; '+g.score.toLocaleString()+' pts &nbsp; · &nbsp; Best '+best.toLocaleString()+'</p><p>You carried '+g.total+' passengers across '+g.results.length+' stops and collected '+g.collected.length+' of 4 stamps.</p>'+
+ g.results.map((a,i)=>'<div class="record"><b>'+route[i+g.origin].name+'</b><span>'+(i===0?'Origin':timing(a.arr)+' · '+(a.corrected?'Reset':Math.abs(a.error).toFixed(1)+' m'))+'</span><strong>+'+a.score+'</strong></div>').join('')+'<div class="pair"><button id="home" class="glass">Main menu</button><button id="retry" class="primary">New shift</button></div>',null,()=>{$('home').onclick=menu;$('retry').onclick=start})
+}
+async function start(){
+ if(loading)return
+ loading=true;close();audio.start();audio.set(true);$('loading').hidden=false
+ try{
+  if(!world)world=await createWorld($('world'))
+  auto=autoDefault
+  g=new Service(onEvent,assist||auto,origin);audio.last=-99;release();camera(3,false);defaultCam=0;until=-1
+  $('notice').textContent='';$('bonus').textContent=''
+  world(g,cam);hud();$('menu').hidden=true;$('game').hidden=false;$('view').hidden=false;$('pause').hidden=false
+  last=performance.now();running=true;audio.tone(740,.54,.11)
+ }catch(e){
+  console.error(e);running=false
+  modalScreen('Unable to start','<p>The 3D scene could not load. Check that WebGL 2 is available and reload the game.</p><p id="error"></p>',menu,()=>{$('error').textContent=e.message})
+ }finally{loading=false;$('loading').hidden=true}
+}
+$('start').onclick=start
+function timing(t){let s=Math.round(Math.abs(t));return s<=3?'On time':s+'s '+(t>0?'late':'early')}
+function html(o,t){if(o._html!==t){o.innerHTML=t;o._html=t}}
+function write(id,t){let o=$(id);if(o.textContent!==String(t))o.textContent=t}
+function hud(){
+ let st=g.station,isDriving=g.phase==='driving',last=g.i===route.length-1,km=g.v*3.6,d=g.left
+ const red=km>g.limit+1
+ write('badge','T3')
+ write('next',isDriving?'Next stop  ·  '+(g.i+1)+' / '+route.length:g.phase==='missed'?'Overrun':'At stop')
+ const street=g.s<246?'Tondi':g.s<3592?'Pärnu mnt':g.s<3640?'Viru väljak':g.s<4865?'Narva mnt':'A. Weizenbergi'
+ html($('stationName'),st.name+(isDriving?'<small>'+street+'</small>':''))
+ html($('schedule'),isDriving?'<div>Arrive '+clock(st.arr)+'</div>'+(d>1000?(d/1000).toFixed(2)+' km':(d<0?'+':'')+Math.abs(d).toFixed(d<20?1:0)+' m'):last?'<div>Terminus</div>'+clock(st.arr):'<div>Depart</div>'+clock(st.dep))
+ write('clock',clock(g.time));write('velocity',Math.round(km));write('limit',isDriving?g.limit:st.limit||'–')
+ $('velocity').style.color=red?'var(--red)':'white'
+ const passengers=g.people-Math.round(st.off*Math.min(1,g.dwell*2.5))+Math.round(st.on*clamp((g.dwell-.29)*1.409,0,1))
+ write('pax',g.phase==='boarding'?passengers:g.people)
+ const notch=Math.round(g.action*(g.action<0?-fullBrake:fullPower))
+ const status=!isDriving?'Stopped':g.catching?'Stop assist':auto?'Auto':notch>0?'Power':notch<0?'Braking':km>0?'Coasting':'Standby'
+ const unlocked=isDriving&&!g.catching
+ controller.sync(unlocked,!unlocked||auto?notch:null)
+ write('handle',status)
+ write('gear',notchName(notch))
+ const color=notch<0?'var(--red)':notch>0?'var(--lime)':'white'
+ $('gear').style.color=color
+ dial(km,isDriving?g.limit:st.limit||100)
+ $('progress').firstElementChild.style.width=clamp((g.s-route[g.origin].s)/(route.at(-1).s-route[g.origin].s)*100,0,100)+'%'
+ const to=st.dep-g.time,action=$('doors')
+ let txt='Open doors',msg='',sub='',warn=false
+ if(g.phase==='stopped'){
+   msg=last?'Open doors to let everyone off':'Open doors to board passengers'
+   sub=g.i!==g.origin?timing(g.delay)+' · '+(g.corrected?'Position corrected':Math.abs(g.offset).toFixed(1)+' m from marker'):st.on+' waiting · Open doors to start the clock'
+ }else if(g.phase==='opening'){msg='Doors opening';txt='Opening'}
+ else if(g.phase==='boarding'){
+   msg=(last?'Alighting':st.off&&g.dwell<.4?'Alighting':'Boarding')+' · '+Math.floor(g.dwell*100)+'%'
+   sub=st.off+' off · '+st.on+' on';txt='Boarding'
+ }else if(g.phase==='ready'){
+   txt='Close doors'
+   msg=last?'Close doors to finish the shift':to>2.3?'Depart in '+Math.ceil(to)+'s · Hold the doors':to<0?'Close doors · '+Math.ceil(-to)+'s late':'Close doors now'
+   sub=last?'All passengers off':g.people+' on board · '+clock(st.dep)+' departure'
+ }else if(g.phase==='closing'){msg='Doors closing';txt='Closing'}
+ else if(g.phase==='missed'){msg='Past the marker · Reposition the tram';sub='9s recovery · 80 point penalty';warn=true;txt='Reposition'}
+ else if(isDriving){
+   txt='Doors'
+   const toBrake=g.toBrake
+   if(g.catching){msg='Stop assist · Aligning';sub=Math.max(0,d).toFixed(1)+' m to marker'}
+   else if(auto){msg='Conductor mode · '+(g.action<0?'Braking':'Driving to '+st.name);sub='Move the lever to take control'}
+   else if(d<=5&&g.v<3){msg='Brake to a full stop';sub=Math.abs(d).toFixed(1)+' m from marker'}
+   else if(km>3&&(toBrake<=0||notch===fullBrake&&d-g.stopping<=(g.assist?8.5:5))){
+    msg=notch===fullBrake?'Keep braking at B8':'Full brake now · B8'
+    warn=true;sub=Math.max(0,d).toFixed(0)+' m left · '+Math.ceil(g.stopping)+' m at B8'
+   }else if(red){msg='Overspeed · Apply brake';warn=true;sub='Limit '+g.limit+' km/h'}
+   else if(km<1&&notch<=0){
+    msg=d<60?'Use P1 to approach the marker':'Pull down to P5 to depart'
+    sub='Drag the lever or hold W · N to coast'
+   }
+   else if(toBrake<80&&km>20&&notch!==fullBrake){
+    msg='Prepare to brake · '+Math.ceil(toBrake)+' m'
+    sub='Tap B8 or press B at the cue'
+   }
+   else if(km>=g.limit-2&&notch>0){msg='Select N to coast'}
+   else if(d<28){msg='Approach slowly · '+Math.round(d)+' m';sub=g.assist?'Keep below 15 km/h inside 8 m':'Stop within 5 m'}
+   else if(km<Math.min(20,g.limit-6)&&notch>=0&&notch<fullPower)msg='Pull down to P5 for full power'
+   else if(notch===0&&km<g.limit-10)msg='Add power · Limit '+g.limit+' km/h'
+ }
+ html($('advice'),msg+(sub?'<small>'+sub+'</small>':''));$('advice').classList.toggle('warn',warn)
+ if(action.querySelector('span').textContent!==txt)action.querySelector('span').textContent=txt
+ action.disabled=!['stopped','ready','missed'].includes(g.phase)
+ action.classList.toggle('go',!action.disabled&&(g.phase!=='ready'||to<=2.3||last))
+ if(g.time>until||performance.now()>realUntil)write('notice','')
+ let k=g.secret
+ write('bonus',k?k.hint+' · Ring bell':'')
+}
+function frame(now){
+ requestAnimationFrame(frame)
+ if(!running||modal.open||loading)return
+ let dt=Math.max(0,Math.min(.19,(now-last)*.001));last=now
+ const manual=controller.value(now)
+ while(dt>.00001&&running){
+   const t=Math.min(dt,1/90)
+   const force=effort(auto?automaticNotch(g):manual)
+   g.tick(t,Math.max(0,force),Math.max(0,-force))
+   dt-=t
+ }
+ if(!drag){pan*=.9;tilt*=.9}
+ let pass=world(g,cam,pan,tilt)
+ audio.drive(g,pass);hud()
+}
+requestAnimationFrame(frame)
+$('doors').onclick=()=>g.doors()
+$('horn').onclick=()=>g.horn()
+$('world').onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};$('world').setPointerCapture(e.pointerId)}
+$('world').onpointermove=e=>{if(drag){pan=clamp((drag.x-e.clientX)/innerWidth*2.4,-1.52,1.52);tilt=clamp((e.clientY-drag.y)/innerHeight*1.75,-.63,.63)}}
+$('world').onlostpointercapture=()=>drag=null
+window.onkeydown=e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||modal.open||loading)return
+ let c=e.code
+ if((c==='Space'||c==='Enter')&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible')&&!running)return
+ if(c==='KeyM'&&!e.repeat)silent()
+ if(c==='KeyF'&&!e.repeat)full()
+ if(!running){if(c==='Enter'&&!e.repeat)start();if(c==='KeyR'&&!e.repeat)mapScreen();return}
+ if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Home','End'].includes(c))e.preventDefault()
+ if(e.repeat)return
+ controller.keydown(c)
+ if(c==='Space')g.doors()
+ if(c==='KeyH')g.horn()
+ if(c==='KeyR')mapScreen()
+ if(c==='KeyC')cycle()
+ if(c==='Escape'||c==='KeyP'){e.preventDefault();pause()}
+}
+window.onkeyup=e=>controller.keyup(e.code)
+window.onblur=()=>{
+ release()
+ if(running&&!modal.open)pause()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!modal.open)pause()})

@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import {Scene} from 'three'
+import {Service,route,secrets} from './src/service.js'
+import {point,elevation} from './src/mesh.js'
+import {back,returnStops} from './src/layout.js'
+import {automaticNotch,effort,notchAt,position} from './src/controller.js'
+import {neighbourhoods,traffic} from './src/city.js'
+import {chart} from './src/map.js'
+import {trams} from './src/rolling.js'
+
+assert.deepEqual(route.map(st=>st.name),['Tondi','Kalev','Tallinn-Väike','Vineeri','Kosmos','Vabaduse väljak','Viru','Hobujaama','Tallinna Ülikool','L. Koidula','Kadriorg'])
+assert.equal(route.at(-1).s,5368)
+assert.deepEqual(point(0),[-894.088,-2075.991])
+assert(Math.hypot(...point(0).map((v,i)=>v-point(returnStops.at(-1)[1],back)[i]))<.65)
+assert(Math.hypot(...point(5368).map((v,i)=>v-point(0,back)[i]))<.65)
+assert(elevation(1400)>7&&elevation(4380,back)>7)
+for(let s=0;s<5368;s++)assert(Math.abs(Math.hypot(...point(s).map((v,i)=>v-point(s+1)[i]))-1)<.02)
+for(let i=-8;i<=5;i++)assert.equal(notchAt(position(i)),i)
+assert(!chart(212,1).includes('NaN'))
+function step(g,n=automaticNotch(g)){
+ const force=effort(n)
+ g.tick(1/90,Math.max(force,0),Math.max(-force,0))
+}
+for(const start of [0,4,5,6,7,8,9]){
+ let announcements=0
+ const g=new Service(k=>{if(k==='approach')announcements++},true,start)
+ const t=g.time
+ step(g);assert.equal(t,g.time)
+ for(let j=0;j<90000&&g.phase!=='finished';j++){
+  if(g.phase==='stopped'){
+   assert.equal(g.station.aboard,g.people)
+   g.doors()
+  }
+  if(g.secret){g.horn();g.horn()}
+  if(g.phase==='ready'&&(g.i===10||g.station.dep-g.time<=1.25))g.doors()
+  assert.notEqual(g.phase,'missed')
+  step(g)
+ }
+ assert.equal(g.phase,'finished')
+ assert.equal(g.people,0)
+ assert.equal(announcements,10-start)
+ assert.equal(g.results.length,11-start)
+ assert(g.results.every(r=>Math.abs(r.error)<.1&&r.score===500))
+ if(!start){
+  assert.equal(g.collected.length,secrets.length)
+  assert.equal(g.score,5900)
+  console.log('Full run',g.results.length,'stops,',g.total,'passengers,',g.score,'points in',Math.round(g.time),'s')
+ }
+}
+let manual=new Service(()=>{},false)
+manual.doors()
+for(let i=0;i<900;i++){if(manual.phase==='ready')manual.doors();step(manual,0)}
+assert.equal(manual.phase,'driving')
+manual.doors()
+assert.equal(manual.door,0)
+while(manual.v<4.6)step(manual,5)
+let oldV=manual.v
+step(manual,-8);assert(manual.v<oldV)
+while(manual.phase==='driving')step(manual,5)
+assert.equal(manual.phase,'missed')
+manual.doors()
+assert.equal(manual.phase,'stopped')
+assert.equal(manual.s,273)
+assert(manual.corrected)
+console.log('Passed the start, interlock, announcement, braking, timing, stamp and overrun checks')
+const scene=new Scene(),stream=neighbourhoods(scene),cars=traffic(scene),tram=trams(scene)
+const checked=new WeakSet()
+let count=0
+for(let s=0;s<5420;s+=80){
+ const g={s,time:s/7,door:0}
+ stream(s);cars(g);tram(g,true)
+ scene.updateMatrixWorld()
+ scene.traverse(o=>{
+  assert(o.matrixWorld.elements.every(Number.isFinite))
+  if(o.geometry&&!checked.has(o.geometry)){
+   checked.add(o.geometry)
+   for(let a of Object.values(o.geometry.attributes))assert(a.array.every(Number.isFinite))
+   count++
+  }
+ })
+}
+console.log('Checked',count,'meshes across all districts and both running directions')
