@@ -14,6 +14,8 @@ The playable 5,368 m route follows the T3 outbound track as mapped in December 2
 
 The downloadable derived databases in public/tracks.json, public/streets.json and public/map.json are © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [attribution and licence](https://www.openstreetmap.org/copyright), [outbound route](https://www.openstreetmap.org/relation/1773625), [return route](https://www.openstreetmap.org/relation/1773765) and [Geofabrik's Estonia extracts](https://download.geofabrik.de/europe/estonia.html). The in-game route map links to all three datasets.
 
-The scenery is a stylised reconstruction. Building appearances, heights where unspecified, platform furniture, foliage, traffic, signalling, grades, passenger counts, timetable and speed limits are approximations for play. The title illustration depicts an imagined view of Tallinn.
+The buildings closest to the tracks use the City of Tallinn and Maa- ja Ruumiamet textured 3D buildings. The game loads the converted geometry and photographs in 180 m sections as the tram moves. The terrain comes from the Estonian Land and Spatial Development Board’s 1 m elevation model, smoothed and resampled to a 20 m grid. See [credits and original datasets](public/credits.txt) for the sources and modifications.
+
+The game approximates the viaduct grade, background buildings outside the model corridor, platform furniture, foliage, traffic, signalling, passenger counts, timetable and speed limits. The title illustration depicts an imagined view of Tallinn.
 
 Font and Three.js licences are included in the build.

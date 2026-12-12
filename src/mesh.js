@@ -1,10 +1,11 @@
+import {groundAt} from './terrain.js'
 import * as T from 'three'
-import {route} from './service.js'
+
 export function rand(seed){
  let v=(seed*49295+1994841)|0
  return ()=>{v=Math.imul(v^v>>>16,0x45d9f3b)+14822|0;return (v>>>0)/4294967296}
 }
-import {line} from './layout.js'
+import {line,stops,returnStops} from './layout.js'
 // Path buffers are one sample per metre, in east/north metres relative to Tallinn.
 // They include 48 m of approach for the cars behind the cab.
 export function point(s,path=line){
@@ -22,7 +23,8 @@ export function elevation(s,path=line){
 }
 export function xyz(x,y,s,path=line){
  const [e,n]=point(s,path),r=yaw(s,path)
- return [e+x*Math.cos(r),y+elevation(s,path),n+x*Math.sin(r)]
+ const E=e+x*Math.cos(r),N=n+x*Math.sin(r)
+ return [E,y+elevation(s,path)+groundAt(E,N),N]
 }
 export function v3(x,y,s,path=line){
  const [e,h,n]=xyz(x,y,s,path)
@@ -71,21 +73,19 @@ export async function textures(){
  sign('inverse','T3  TONDI','#0f181c','#ffbd4a')
  sign('tramstop','T3','#1877b9','#ffffff',160,160,97)
  sign('marker','T','#151e23','#fff9da',128,128,99)
- sign('hotel','VIRU','#f4f1e3','#d62730',512,132,121)
- sign('kosmos','K O S M O S','#223344','#f5d6a7')
- sign('school','TALLINNA ÜLIKOOL','#e2d8c2','#132027',900,96)
- sign('kalev','KALEV','#13447c','#ffffff')
  const shops=['KOHVIK','PAGARIÄRI','APTEEK','LILLED','RAAMATUD','KOHV','HOTELL','KUNST']
  shops.forEach((name,i)=>sign('shop'+i,name,['#315e59','#9a3428','#145d48','#bb6243','#2d424d','#87583b','#303c53','#975940'][i],'#fff5d9'))
- route.forEach((st,i)=>{
-  material('name'+i,canvas(1024,222,c=>{
-    c.fillStyle='#f4f3eb';c.fillRect(0,0,1024,222)
-    c.fillStyle='#1374ba';c.fillRect(0,0,179,222)
-    c.fillStyle='#ffffff';c.textAlign='center';c.font='bold 102px Arial';c.fillText('T3',89,143)
-    c.fillStyle='#192b35';c.textAlign='left';c.font='bold 89px Arial';c.fillText(st.name,215,110,783)
-    c.font='bold 42px Arial';c.fillStyle='#2475a1';c.fillText('KADRIORG',219,176)
-  }))
- })
+ for(const [stations,prefix,destination] of [[stops,'name','KADRIORG'],[returnStops,'return','TONDI']]){
+  stations.forEach(([name],i)=>{
+   material(prefix+i,canvas(1024,222,c=>{
+     c.fillStyle='#f4f3eb';c.fillRect(0,0,1024,222)
+     c.fillStyle='#1374ba';c.fillRect(0,0,179,222)
+     c.fillStyle='#ffffff';c.textAlign='center';c.font='bold 102px Arial';c.fillText('T3',89,143)
+     c.fillStyle='#192b35';c.textAlign='left';c.font='bold 89px Arial';c.fillText(name,215,110,783)
+     c.font='bold 42px Arial';c.fillStyle='#2475a1';c.fillText(destination,219,176)
+   }))
+  })
+ }
  function ground(name,col,grain,count){
    material(name,canvas(512,512,c=>{
     c.fillStyle=col;c.fillRect(0,0,512,512)
@@ -148,13 +148,13 @@ const cache=new Map()
 function rgb(c){if(!cache.has(c))cache.set(c,new T.Color(c));return cache.get(c)}
 const uv1=[0,0,1,1]
 export class Batch{
- constructor(path=null){this.path=path;this.arr={}}
+ constructor(path=null,terrain=false){this.path=path;this.terrain=terrain;this.arr={}}
  quad(a,b,c,d,col,mat='plain',uv=uv1,light=1){
    const z=this.arr[mat]??={p:[],c:[],uv:[],idx:[]}
    const i=z.p.length/3,l=rgb(col)
    for(let pt of [a,b,c,d]){
      const [x,y,n]=this.path?xyz(pt[0],pt[1],pt[2],this.path):pt
-     z.p.push(x,y,-n)
+     z.p.push(x,this.terrain?y+groundAt(x,n):y,-n)
      const f=light*(pt[3]??1)
      z.c.push(l.r*f,l.g*f,l.b*f)
    }

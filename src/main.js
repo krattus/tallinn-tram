@@ -118,7 +118,7 @@ function mapScreen(){
  const i=running?g.i:origin
  const stopList=route.map(({name,s,arr},j)=>'<button data-stop="'+j+'" '+(running||j===route.length-1?'disabled ':'')+'class="'+(j===i?'active':'')+'"><span>'+String(j+1).padStart(2,'0')+'</span>'+name+'<span>'+(running?clock(arr):(s/1000).toFixed(2)+' km')+'</span></button>').join('')
  modalScreen('T3 · Tondi to Kadriorg','<div class="routeView"><div class="mapView">'+chart(running?g.s:route[i].s,i)+
- '<p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> via Geofabrik · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a><br>Download the <a download href="tracks.json">tracks</a>, <a download href="map.json">map</a> and <a download href="streets.json">street data</a>.</p></div>'+
+ '<p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> via Geofabrik · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a><br>Download the <a download href="tracks.json">tracks</a>, <a download href="map.json">map</a> and <a download href="streets.json">street data</a>.<br>3D buildings · Tallinna Strateegiakeskus 2025<br>City model and elevation · Maa- ja Ruumiamet 2026 · <a href="credits.txt" target="_blank" rel="noopener">Full credits</a></p></div>'+
  '<div id="stopList"><p>'+(running?'Your tram is marked in red.':'Choose a starting stop for your shift.')+'</p>'+stopList+
  '<button class="primary" id="closeMap">'+(running?'Resume':'Done')+'</button></div></div>',close,()=>{
   $('closeMap').onclick=close
@@ -153,6 +153,7 @@ async function start(){
  loading=true;close();audio.start();audio.set(true);$('loading').hidden=false
  try{
   if(!world)world=await createWorld($('world'))
+  await world.ready(route[origin].s)
   auto=autoDefault
   g=new Service(onEvent,assist||auto,origin);audio.last=-99;release();camera(3,false);defaultCam=0;until=-1
   $('notice').textContent='';$('bonus').textContent=''

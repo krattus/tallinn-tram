@@ -1,3 +1,4 @@
+import {covered} from './buildings.js'
 import * as T from 'three'
 import data from '../public/streets.json' with {type:'json'}
 import {line,back} from './layout.js'
@@ -15,7 +16,12 @@ function ribbon(b,p,w,y,mat,col=white,offset=0){
   const l=at(offset-w/2),r=at(offset+w/2)
   if(i){
    const length=Math.hypot(x-p[i-2],n-p[i-1])
-   b.quad(left,right,r,l,col,mat,[0,len*.2,w*.2,(len+length)*.2])
+   const m=Math.ceil(length/4)
+   function mix(a,b,t){return [a[0]+t*(b[0]-a[0]),y,a[2]+t*(b[2]-a[2])]}
+   for(let j=0;j<m;j++){
+    const u=j/m,v=(j+1)/m
+    b.quad(mix(left,l,u),mix(right,r,u),mix(right,r,v),mix(left,l,v),col,mat,[0,(len+u*length)*.2,w*.2,(len+v*length)*.2])
+   }
    len+=length
   }
   left=l;right=r
@@ -48,8 +54,21 @@ function cap(b,p,y,col,mat='plain'){
  const tris=T.ShapeUtils.triangulateShape(p,[])
  for(let [i,j,k] of tris){
   const v=t=>[p[t].x,y,p[t].y]
-  b.quad(v(i),v(j),v(k),v(i),col,mat,[0,0,4,4])
+  if(y<0)patch(b,v(i),v(j),v(k),col,mat)
+  else b.quad(v(i),v(j),v(k),v(i),col,mat,[0,0,4,4])
  }
+}
+// Subdivide long park faces so they follow the hillside without crossing rails.
+function patch(b,a,c,d,col,mat,depth=0){
+ const len=(p,q)=>(p[0]-q[0])**2+(p[2]-q[2])**2
+ const ac=len(a,c),cd=len(c,d),da=len(d,a)
+ if(Math.max(ac,cd,da)<72||depth===16){
+  b.quad(a,c,d,a,col,mat,[0,0,.9,.9]);return
+ }
+ if(cd>ac&&cd>=da)[a,c,d]=[c,d,a]
+ else if(da>ac&&da>cd)[a,c,d]=[d,a,c]
+ const m=[(a[0]+c[0])/2,a[1],(a[2]+c[2])/2]
+ patch(b,a,m,d,col,mat,depth+1);patch(b,m,c,d,col,mat,depth+1)
 }
 const paints=[0xfff4d7,0xffecd9,0xd2e5e8,0xf8ddd0,0xfef7e8,0xdfdaca,0xf2cdac]
 function block(b,[s,id,kind,h,roof,coords]){
@@ -181,8 +200,8 @@ export function traffic(scene){
 const size=180
 function district(idx){
  const a=idx*size,z=a+size,near=([s])=>s>=a&&s<z
- const b=new Batch(),local=new Batch(line),random=rand(741+idx)
- for(let record of data.buildings)if(near(record)&&record[1]!==26889455)block(b,record)
+ const b=new Batch(null,true),local=new Batch(line),random=rand(741+idx)
+ for(let record of data.buildings)if(near(record)&&!covered.has(record[1]))block(b,record)
  for(let [s,k,p] of data.parks)if(near([s]))cap(b,loop(p),k?-.126:-.128,k?0x42778a:0xdad07d,k?'plain':'grass')
  for(let record of data.roads)if(near(record))street(b,record)
  for(let [s,p] of data.spurs)if(near([s])){
@@ -213,8 +232,19 @@ function district(idx){
  return group
 }
 export function neighbourhoods(scene){
- const ground=new Batch()
- ground.floor(390,-.15,-510,6000,6000,0xbeb7ae,'concrete',[0,0,823,823])
+ // One continuous terrain mesh. Only allocate detailed cells near the rails.
+ const ground=new Batch(null,true),cells=new Set()
+ for(let s=0;s<5420;s+=50){
+  const [x,n]=point(s)
+  for(let a=-5;a<=5;a++)for(let c=-5;c<=5;c++){
+   const X=(Math.floor(x/80)+a)*80,N=(Math.floor(n/80)+c)*80
+   const id=X+':'+N
+   if(cells.has(id))continue
+   cells.add(id)
+   for(let i=0;i<10;i++)for(let j=0;j<10;j++)
+    ground.floor(X+i*8+4,-.20,N+j*8+4,8,8,0xcac6bb,'concrete',[0,0,1,1])
+  }
+ }
  scene.add(ground.finish(),landmarks())
  const stream=new Map()
  let prev

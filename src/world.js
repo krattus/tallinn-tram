@@ -1,3 +1,4 @@
+import {cityModels} from './buildings.js'
 import * as T from 'three'
 import {textures,v3} from './mesh.js'
 import {neighbourhoods,traffic} from './city.js'
@@ -18,7 +19,7 @@ export async function createWorld(container){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.22,850)
  const sky=skyDome(await textures());sky.renderOrder=-999;scene.add(sky)
- scene.fog=new T.FogExp2(0xe1cdd0,.00395)
+ scene.fog=new T.FogExp2(0xe1cdd0,.00355)
  scene.add(new T.HemisphereLight(0xddecff,0xffd7ba,2.06))
  const sun=new T.DirectionalLight(0xffe2b7,2.54)
  sun.castShadow=true
@@ -40,9 +41,10 @@ export async function createWorld(container){
  container.replaceChildren(renderer.domElement)
  let lastShadow=-999,lastView,frameTime=0
  const direction=new T.Vector3(-108,89,63)
- return (g,mode,pan=0,tilt=0)=>{
+ const buildings=cityModels(scene,()=>{lastShadow=-999})
+ function render(g,mode,pan=0,tilt=0){
    const s=g.s,tm=g.time
-   stream(s)
+   stream(s);buildings.move(s)
    const shake=Math.min(1,g.v/14)*(.012*Math.sin(tm*9)+.006*Math.sin(tm*23))
    let fov=cam.aspect<1?78:61
    if(mode===3){
@@ -74,4 +76,6 @@ export async function createWorld(container){
    renderer.render(scene,cam)
    return opposing
  }
+ render.ready=buildings.ready
+ return render
 }

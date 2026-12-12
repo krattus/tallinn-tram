@@ -1,0 +1,30 @@
+Tallinn Tram  ·  T3 Tondi to Kadriorg
+
+3D buildings with textures
+Tekstuuriga hooned LOD2 Tallinn and Tekstuuriga hooned LOD3 Tallinn
+Tallinna Strateegiakeskus 2025 / City of Tallinn, in collaboration with Hexagon.
+Maa- ja Ruumiamet (Estonian Land and Spatial Development Board).
+Extracted 12 December 2026 from the MaRu 3D map.
+https://www.arcgis.com/home/item.html?id=d9e6a370492f4f99bd431b8f6e77f612
+https://www.arcgis.com/home/item.html?id=a62c419c3dfc42f287a1eb5a46fdc791
+Converted from I3S into local, optimised building meshes and texture atlases.
+
+Elevation data
+Maa- ja Ruumiamet (Republic of Estonia Land and Spatial Development Board).
+1 metre DTM, sheet 63843, extracted 12 December 2026.
+https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data/download-elevation-data-p664.html
+Open data licence for the elevation data
+https://geoportaal.maaruum.ee/opendata-licence
+The ground surface is smoothed and resampled. The viaduct grade is simulated.
+
+Streets, tram tracks, stops, parks and background buildings
+© OpenStreetMap contributors. Estonia extract, 11 December 2026, via Geofabrik.
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/europe/estonia.html
+The derived databases map.json, tracks.json and streets.json are available under
+the Open Database License 1.0 at https://opendatacommons.org/licenses/odbl/1-0/
+Use Route map to download them.
+
+This is an independent simulation. The agencies and data providers do not
+endorse the game. Platform furniture, street traffic, timing and some distant
+or unmapped buildings are artistic interpretations.

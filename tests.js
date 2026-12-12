@@ -80,3 +80,28 @@ for(let s=0;s<5420;s+=80){
  })
 }
 console.log('Checked',count,'meshes across all districts and both running directions')
+
+import {readFileSync} from 'node:fs'
+import {decodeBuildings} from './src/buildings.js'
+import {groundAt} from './src/terrain.js'
+assert(groundAt(...point(2463))>groundAt(...point(3494))+12)
+const model=JSON.parse(readFileSync('public/oldtown/index.json'))
+assert.equal(model.chunks.length,30)
+let triangles=0,images=0
+for(let i=0;i<30;i++){
+ const list=decodeBuildings(i,readFileSync('public/oldtown/'+i+'.bin'))
+ assert.equal(list.length,model.chunks[i][3])
+ for(let j=0;j<model.chunks[i][2];j++){
+  assert.equal(readFileSync('public/oldtown/'+i+'-'+j+'.webp').toString('ascii',8,12),'WEBP')
+  assert.equal(list[j].getAttribute('uv').count,list[j].getAttribute('position').count)
+  images++
+ }
+ for(let g of list){
+  const positions=g.getAttribute('position')
+  assert(positions.array.every(Number.isFinite))
+  assert(g.index.array.every(k=>k<positions.count))
+  triangles+=g.index.count/3
+  g.dispose()
+ }
+}
+console.log('Checked',triangles,'city triangles and',images,'texture atlases across all 30 sections')

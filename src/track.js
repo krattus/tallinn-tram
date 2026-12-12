@@ -1,8 +1,7 @@
 import {line,back,stops,returnStops} from './layout.js'
 import {Batch,yaw} from './mesh.js'
 const cream=0xfff6da,iron=0x34434a,steel=0x7d888a,dark=0x282931
-function halt(b,s,i){
- const incoming=i<0
+function halt(b,s,board){
  for(let m=-34;m<4;m+=2){
   const z=s+m+1
   b.box(2.96,.067,z,3.4,.37,2,0x91898a)
@@ -15,7 +14,7 @@ function halt(b,s,i){
  b.beam([3.37,0,sign],[3.37,4.05,sign],.104,steel)
  for(let x of [-1,1])b.box(3.37+x*1.54,3.63,sign,.061,.75,.119,iron)
  b.box(3.37,3.63,sign,3.05,.737,.106,iron)
- for(let v of [-1,1])b.face(3.37,3.63,sign+v*.06,-v*3,.65,0xffffff,incoming?'tramstop':'name'+i)
+ for(let v of [-1,1])b.face(3.37,3.63,sign+v*.06,-v*3,.65,0xffffff,board)
  b.box(3.37,2,sign,.64,.94,.086,cream)
  for(let k=0;k<16;k++)b.box(3.37,2.38-k*.05,sign,.54,.021,.099,k===0?0x1e659f:0x6c7c7a)
  const z=s-16
@@ -87,7 +86,7 @@ export function railway(reverse,from,to){
  }
  for(let [i,[name,s]] of stations.entries()){
   if(s<from||s>=to||reverse&&(s===0||s===end))continue
-  halt(b,s,reverse?-1:i)
+  halt(b,s,(reverse?'return':'name')+i)
  }
  return b.finish()
 }
