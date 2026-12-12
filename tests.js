@@ -105,3 +105,20 @@ for(let i=0;i<30;i++){
  }
 }
 console.log('Checked',triangles,'city triangles and',images,'texture atlases across all 30 sections')
+
+import {readModels} from './src/actors.js'
+for(const [name,total] of [['people',15],['cars',6]]){
+ const list=readModels(readFileSync('public/street/'+name+'.bin'))
+ assert.equal(list.length,total*2)
+ assert.equal(readFileSync('public/street/'+name+'.webp').toString('ascii',8,12),'WEBP')
+ list.forEach((geo,i)=>{
+  assert(geo.attributes.position.array.every(Number.isFinite))
+  assert(geo.index.array.every(k=>k<geo.attributes.position.count))
+  assert.equal(geo.attributes.normal.count,geo.attributes.position.count)
+  assert.equal(geo.attributes.uv.count,geo.attributes.position.count)
+  assert(geo.attributes.uv.normalized)
+  if(i%2)assert(geo.index.count>=list[i-1].index.count)
+  geo.dispose()
+ })
+ console.log('Checked both levels of detail for',total,name,'models')
+}

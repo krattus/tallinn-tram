@@ -33,6 +33,13 @@ export function decodeBuildings(i,bytes){
   geom.setIndex(new T.BufferAttribute(indices,1))
   geom.setAttribute('position',new T.BufferAttribute(v,3))
   if(j<textureCount)geom.setAttribute('uv',new T.BufferAttribute(uv,2,true))
+  const ao=new Uint8Array(nv*3)
+  for(let k=0;k<nv;k++){
+   const h=v[k*3+1]-groundAt(v[k*3],-v[k*3+2])
+   const val=Math.round(255*(.49+.51*T.MathUtils.smoothstep(h,-1,3.9)))
+   ao.fill(val,k*3,k*3+3)
+  }
+  geom.setAttribute('color',new T.BufferAttribute(ao,3,true))
   geom.computeBoundingSphere()
   meshes.push(geom)
  }
@@ -57,8 +64,8 @@ async function fetchDistrict(i){
    map.flipY=false;map.anisotropy=4
   }
   // Photo textures already contain some directional lighting.
-  const mat=new T.MeshLambertMaterial({map,color:map?0xe6e9ee:0xb6b0a4,flatShading:true,side:T.DoubleSide,
-    emissive:map?0x999da2:0x000000,emissiveMap:map,emissiveIntensity:.8})
+  const mat=new T.MeshLambertMaterial({map,color:map?0xf2f3f4:0xb6b0a4,vertexColors:true,flatShading:true,side:T.DoubleSide,
+    emissive:map?0x999da2:0x000000,emissiveMap:map,emissiveIntensity:.62})
   const mesh=new T.Mesh(geom,mat)
   mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh)
  })

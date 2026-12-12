@@ -1,3 +1,6 @@
+import {shops,tondi} from './shops.js'
+import {vehicle} from './actors.js'
+import {groundAt} from './terrain.js'
 import {covered} from './buildings.js'
 import * as T from 'three'
 import data from '../public/streets.json' with {type:'json'}
@@ -29,7 +32,7 @@ function ribbon(b,p,w,y,mat,col=white,offset=0){
 }
 function street(b,[s,kind,w,p]){
  if(kind===1){
-  ribbon(b,p,w+3.7,-.115,'concrete',0xf0e9e2)
+  ribbon(b,p,w+3.7,-.115,'concrete',0xe6e7ec)
   ribbon(b,p,w,-.079,'road')
   if(w>5.8){
    for(let d of [-1,1])ribbon(b,p,.1,-.072,'plain',0xe5ddc4,d*(w/2-.26))
@@ -128,44 +131,34 @@ function block(b,[s,id,kind,h,roof,coords]){
  if(roof&&d<93)b.box(centre.x,h+(lifted?raise:0),centre.y,1.02,2.82,.91,0x884534)
 }
 function tree(b,[s,x,z,r],random){
- const col=[0xffac34,0xf88a2f,0xebbb43,0xafb63c,0xe36b25,0x94ae45,0xffd261,0xe07038][Math.floor(random()*8)]
- let h=r*.96+3.3
- b.beam([x,-.4,z],[x+.14,h,z],r*.113,0x59453b,r*.057,6)
- for(let j=0;j<4;j++){
-  const a=j*1.57+random(),X=x+Math.cos(a)*r*.61,Z=z+Math.sin(a)*r*.61
-  b.beam([x,h*.41+.45*j,z],[X,h+.3,Z],.176,0x614538,.044)
-  const f=r*(.93+.29*random()),y=h+r*random()*.6
-  b.quad([X-f*.8,y-f,Z-f*.6,.66],[X+f*.8,y-f,Z+f*.6,.66],[X+f*.8,y+f,Z+f*.6,1.6],[X-f*.8,y+f,Z-f*.6,1.6],col,'leaves')
+ const col=[0xebc268,0xa4a748,0xbaba57,0xc99349,0x9da549,0xd89134,0xb77a34,0x849348][Math.floor(random()*8)]
+ const [e,n]=point(s),near=Math.hypot(e-x,n-z)<38
+ const h=r*(1.05+random()*.38)+2.77,width=.035*r+.026,lean=(random()-.5)*.47
+ const limbs=near?10:6,N=near?8:5
+ const spread=.68+random()*.53,crownHeight=1.1+random()*.78
+ for(let i=0;i<N;i++){
+  const at=(j,y,w)=>[x+lean*y/h+Math.cos(6.283*j/N)*w,y,z+Math.sin(6.283*j/N)*w]
+  b.quad(at(i,-.34,width*1.29),at(i+1,-.34,width*1.29),at(i+1,h,width*.43),at(i,h,width*.43),0xaba8a3,'bark',[i/N,0,(i+1)/N,2])
  }
- b.face(x,h+r*.42,z,r*2.78,r*3.19,col,'leaves')
- b.side(x,h+r*.5,z,r*2.81,r*3.15,col,'leaves')
-
- b.floor(x,-.041,z,r*3,r*3,white,'shadow')
-}
-function motorcar(b,[s,x,z,angle],r){
- const col=[0xc0c5cc,0x3b434c,0x456d8f,0x8c3432,0x223342,0xe9e7e4][Math.floor(r()*6)]
- const c=Math.cos(angle),a=Math.sin(angle)
- const at=(u,y,v)=>[x+u*c+v*a,y,z-u*a+v*c]
- const panel=(u,y,v,l,t,d,color,mat)=>b.quad(at(u,y,v),at(l,y,d),at(l,t,d),at(u,t,v),color,mat)
- for(const side of [-1,1]){
-  let u=side*.91,v=side*2.12
-  panel(u,.13,-2.12,u,.814,2.12,col)
-  b.quad(at(u,.807,-1.59),at(u,.807,1.38),at(u*.84,1.41,.56),at(u*.84,1.41,-1.04),0x667184,'glass')
-  panel(-.91,.13,v,.91,.816,v,col)
-  b.quad(at(-.91,.81,v),at(.91,.81,v),at(.91,.81,side>0?1.38:-1.59),at(-.91,.81,side>0?1.38:-1.59),col)
-  for(let j of [-1,1]){
-   const m=side*1.35
-   b.beam(at(j*.83,.25,m),at(j*.955,.25,m),.505,0x161b22,.505,12)
-   panel(j*.54,.5,v*1.005,j*.842,.676,v*1.005,side>0?0xffe7b3:0xc12418)
-   panel(j*.964,.064,m-.24,j*.964,.455,m+.24,0x20232a)
-   panel(j*.966,.126,m-.126,j*.966,.379,m+.126,0x697280)
+ for(let j=0;j<limbs;j++){
+  const a=j*2.399+random()*.69,f=j/limbs
+  const radial=r*spread*(1.01-f*f*.92)*(.55+random()*.6),X=x+Math.cos(a)*radial+lean,Z=z+Math.sin(a)*radial
+  const y=h+r*(f*crownHeight-.45+.36*random())
+  const fork=[x+lean*.73+.46*(X-x),y-.27*r,z+.53*(Z-z)]
+  b.beam([x+lean*.45,h*(.4+.48*f),z],fork,width*.98,0x53453b,width*.41)
+  b.beam(fork,[X,y,Z],width*.44,0x55453a,.028)
+  for(let k=0;k<(near?4:2);k++){
+   const theta=a+k*1.72+random()*.48,w=r*(.53+random()*.51)*(near?1:1.23)
+   const cx=X+Math.sin(theta)*r*.31,cz=Z-Math.cos(theta)*r*.31
+   const Y=y+(random()-.44)*r*.68,dy=w*(.53+random()*.52)
+   const dx=w*Math.cos(theta),dz=w*Math.sin(theta),tilt=(random()-.5)*.68
+   const l=.79+random()*.38
+   const leaf=(u,v,t)=>[cx+dx*u-dz*tilt*v,Y+dy*v,cz+dz*u+dx*tilt*v,t*l]
+   b.quad(leaf(-1,-1,.74),leaf(1,-1,.81),leaf(1,1,1.32),leaf(-1,1,1.22),col,'leaves')
   }
-  b.quad(at(-.91,.81,side>0?1.38:-1.59),at(.91,.81,side>0?1.38:-1.59),at(.76,1.41,side>0?.56:-1.04),at(-.76,1.41,side>0?.56:-1.04),0x7d95a6,'glass')
  }
- b.quad(at(-.76,1.41,-1.04),at(.76,1.41,-1.04),at(.76,1.41,.56),at(-.76,1.41,.56),col)
- b.quad(at(-1.89,-.04,-3),at(1.89,-.04,-3),at(1.89,-.04,3),at(-1.89,-.04,3),white,'shadow')
+ b.floor(x,-.047,z,r*3,r*3,white,'shadow')
 }
-
 // Lane offsets follow the mapped one-way carriageways beside the tram.
 function lane(s,dir){
  const path=data.traffic[dir<0?1:0],p=s/5,i=Math.floor(p)
@@ -173,26 +166,25 @@ function lane(s,dir){
 }
 export function traffic(scene){
  const r=rand(725),cars=[]
- // Share six car geometries across the two moving streams.
- const models=Array.from({length:6},()=>{
-  const b=new Batch()
-  motorcar(b,[0,0,0,0],r)
-  const car=b.finish()
-  car.traverse(o=>{o.castShadow=false})
-  return car
- })
- for(const dir of [-1,1])for(let i=0;i<44;i++){
-  const car=models[Math.floor(6*r())].clone()
-  cars.push({car,dir,phase:(i+r()*.61)*4590/44})
+ for(const [s,x,n,angle] of data.cars){
+  if(s>1180&&s<1610||s>2850&&s<3050||data.crossings.some(c=>Math.abs(c-s)<8))continue
+  const car=vehicle(Math.floor(5*r()))
+  car.position.set(x,groundAt(x,n)-.075,-n);car.rotation.y=Math.PI-angle
+  cars.push({s,car});scene.add(car)
+ }
+ for(const dir of [-1,1])for(let i=0;i<53;i++){
+  const car=vehicle(i%17===1?5:Math.floor(5*r()))
+  cars.push({car,dir,phase:(i+r()*.69)*4590/53})
   scene.add(car)
  }
  return g=>{
-  for(const {car,dir,phase} of cars){
+  for(const {car,dir,phase,s:at} of cars){
+   if(!dir){car.visible=Math.abs(g.s-at)<205;continue}
    const s=255+((phase+8.96*g.time*dir)%4590+4590)%4590
-   car.visible=Math.abs(g.s-s)<255
+   car.visible=Math.abs(g.s-s)<239
    if(!car.visible)continue
-   car.position.copy(v3(lane(s,dir),.008,s))
-   car.lookAt(v3(lane(s-dir,dir),.008,s-dir))
+   car.position.copy(v3(lane(s,dir),-.061,s))
+   car.lookAt(v3(lane(s+dir,dir),-.061,s+dir))
    car.scale.setScalar(Math.min(1,(s-255)/19,(4845-s)/19))
   }
  }
@@ -201,8 +193,10 @@ const size=180
 function district(idx){
  const a=idx*size,z=a+size,near=([s])=>s>=a&&s<z
  const b=new Batch(null,true),local=new Batch(line),random=rand(741+idx)
+ if(idx===0)tondi(b)
+ shops(b,a,z)
  for(let record of data.buildings)if(near(record)&&!covered.has(record[1]))block(b,record)
- for(let [s,k,p] of data.parks)if(near([s]))cap(b,loop(p),k?-.126:-.128,k?0x42778a:0xdad07d,k?'plain':'grass')
+ for(let [s,k,p] of data.parks)if(near([s]))cap(b,loop(p),k?-.126:-.128,k?0x42778a:0xecf4d4,k?'plain':'grass')
  for(let record of data.roads)if(near(record))street(b,record)
  for(let [s,p] of data.spurs)if(near([s])){
   ribbon(b,p,2.92,-.038,'road',0xc8c5c6)
@@ -212,7 +206,6 @@ function district(idx){
   }
  }
  for(let row of data.trees)if(near(row))tree(b,row,random)
- for(let row of data.cars)if(near(row)&&!(row[0]>1180&&row[0]<1610))motorcar(b,row,random)
  for(let row of data.lamps)if(near(row)){
   const [,x,n]=row
   b.beam([x,0,n],[x,7.9,n],.134,iron,.093)

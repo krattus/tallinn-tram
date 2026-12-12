@@ -17,14 +17,59 @@ Open data licence for the elevation data
 https://geoportaal.maaruum.ee/opendata-licence
 The ground surface is smoothed and resampled. The viaduct grade is simulated.
 
-Streets, tram tracks, stops, parks and background buildings
+Streets, tram tracks, stops, parks, shop names, footpaths and background buildings
 © OpenStreetMap contributors. Estonia extract, 11 December 2026, via Geofabrik.
 https://www.openstreetmap.org/copyright
 https://download.geofabrik.de/europe/estonia.html
-The derived databases map.json, tracks.json and streets.json are available under
+The derived databases map.json, tracks.json, streets.json and street/locations.json
+are available under
 the Open Database License 1.0 at https://opendatacommons.org/licenses/odbl/1-0/
 Use Route map to download them.
 
 This is an independent simulation. The agencies and data providers do not
 endorse the game. Platform furniture, street traffic, timing and some distant
-or unmapped buildings are artistic interpretations.
+or unmapped buildings are artistic interpretations. Shop names and paths are
+based on map data. Shop signs and displays are artistic interpretations.
+
+People and vehicles
+Mint, CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
+https://mint.gg/free-3d-models
+Adapted, rescaled, simplified and packed into two detail levels with shared
+textures. The game adds skeletal animation for waiting, walking and boarding.
+https://mint.gg/free-3d-models/man-in-winter-coat
+https://mint.gg/free-3d-models/korean-woman-in-casual-clothes
+https://mint.gg/free-3d-models/young-man-in-leather-jacket
+https://mint.gg/free-3d-models/woman-in-raincoat
+https://mint.gg/free-3d-models/middle-aged-man
+https://mint.gg/free-3d-models/woman-with-shopping-bags
+https://mint.gg/free-3d-models/man-in-raincoat
+https://mint.gg/free-3d-models/realistic-young-woman-in-hoodie
+https://mint.gg/free-3d-models/woman-in-winter-coat
+https://mint.gg/free-3d-models/realistic-young-man-in-hoodie
+https://mint.gg/free-3d-models/realistic-middle-aged-woman
+https://mint.gg/free-3d-models/korean-man-in-casual-clothes
+https://mint.gg/free-3d-models/japanese-woman-in-casual-clothes
+https://mint.gg/free-3d-models/woman-in-casual-clothes
+https://mint.gg/free-3d-models/realistic-young-woman
+https://mint.gg/free-3d-models/gray-station-wagon
+https://mint.gg/free-3d-models/burgundy-hatchback-car
+https://mint.gg/free-3d-models/black-sedan-car
+https://mint.gg/free-3d-models/blue-crossover-suv
+https://mint.gg/free-3d-models/beige-sedan-car
+https://mint.gg/free-3d-models/electric-delivery-van
+
+Panorama and ground materials
+Poly Haven, CC0 1.0  https://polyhaven.com/license
+Adapted and compressed for use in the game.
+Evening Road 01 (Pure Sky) by Jarod Guest, Sergej Majboroda  https://polyhaven.com/a/evening_road_01_puresky
+Rectangular Paving by Dimitrios Savva  https://polyhaven.com/a/rectangular_paving
+Asphalt 02 by Rob Tuytel  https://polyhaven.com/a/asphalt_02
+Asphalt 06 by Jan Martens  https://polyhaven.com/a/asphalt_06
+Leafy Grass by Charlotte Baglioni  https://polyhaven.com/a/leafy_grass
+Bark Brown 01 by Rob Tuytel  https://polyhaven.com/a/bark_brown_01
+Concrete Floor 02 by Rob Tuytel  https://polyhaven.com/a/concrete_floor_02
+
+Visual references for the platforms and vehicle, viewed for design only
+https://commons.wikimedia.org/wiki/File:Tram_515_at_Hobujaama_Tram_Stop_in_Tallinn_6_May_2018.jpg
+https://s.err.ee/photo/crop/2026/01/20/3160163hce46t2.jpg
+https://s.err.ee/photo/crop/2024/12/27/2673313hea06t2.jpg

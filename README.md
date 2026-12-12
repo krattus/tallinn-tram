@@ -12,10 +12,14 @@ Press Space to open the doors. Wait until the departure prompt and press Space t
 
 The playable 5,368 m route follows the T3 outbound track as mapped in December 2026. Track alignment was sampled by arc length at 1 m intervals after smoothing. The oncoming service follows the separately mapped return line. Local east and north are metres relative to longitude 24.75 and latitude 59.43. The stored scale is 56,750 metres per degree east and 111,400 metres per degree north. The track arrays include 48 m either side of each service. The measured in-game length runs between the first and last scheduled stop.
 
-The downloadable derived databases in public/tracks.json, public/streets.json and public/map.json are © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [attribution and licence](https://www.openstreetmap.org/copyright), [outbound route](https://www.openstreetmap.org/relation/1773625), [return route](https://www.openstreetmap.org/relation/1773765) and [Geofabrik's Estonia extracts](https://download.geofabrik.de/europe/estonia.html). The in-game route map links to all three datasets.
+The downloadable derived databases in public/tracks.json, public/streets.json, public/street/locations.json and public/map.json are © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [attribution and licence](https://www.openstreetmap.org/copyright), [outbound route](https://www.openstreetmap.org/relation/1773625), [return route](https://www.openstreetmap.org/relation/1773765) and [Geofabrik's Estonia extracts](https://download.geofabrik.de/europe/estonia.html). The in-game route map links to all four datasets.
 
 The buildings closest to the tracks use the City of Tallinn and Maa- ja Ruumiamet textured 3D buildings. The game loads the converted geometry and photographs in 180 m sections as the tram moves. The terrain comes from the Estonian Land and Spatial Development Board’s 1 m elevation model, smoothed and resampled to a 20 m grid. See [credits and original datasets](public/credits.txt) for the sources and modifications.
 
 The game approximates the viaduct grade, background buildings outside the model corridor, platform furniture, foliage, traffic, signalling, passenger counts, timetable and speed limits. The title illustration depicts an imagined view of Tallinn.
 
 Font and Three.js licences are included in the build.
+
+## Street detail
+
+The near and far meshes for each person and road vehicle are paired in public/street/people.bin and public/street/cars.bin. The loader in src/actors.js adds a walking rig and uses one texture atlas per set. Footpaths and business names are map-derived. Street-facing walls in public/street/elevations.json were extracted from the Tallinn city mesh. Added signs, street furniture, window frames and interiors are illustrative. See the in-game credits for model and material sources.
