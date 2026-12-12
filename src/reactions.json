@@ -19,6 +19,30 @@
   [
    "No aitäh, kurat!",
    "Oh, bloody brilliant!"
+  ],
+  [
+   "Kuule! Ma olen ju siin!",
+   "Oi! I'm right here!"
+  ],
+  [
+   "Tee lahti! Mul on kiire!",
+   "Open up! I'm late!"
+  ],
+  [
+   "No tore. Jälle jala.",
+   "Lovely. Walking again."
+  ],
+  [
+   "Ma jooksin terve tänava!",
+   "I ran the whole bloody street!"
+  ],
+  [
+   "Oota nüüd! Üks sekund!",
+   "Hang on! Just one second!"
+  ],
+  [
+   "Kas sa peeglit ka vaatad?",
+   "Ever look in your mirror?"
   ]
  ],
  "speed": [
@@ -41,6 +65,14 @@
   [
    "Püha jumal! Me lendame!",
    "Oh my God! We're flying!"
+  ],
+  [
+   "Kas meil on kuhugi kiire?",
+   "Are we in a hurry?"
+  ],
+  [
+   "See pole ju vormel!",
+   "This isn't Formula One!"
   ]
  ],
  "red": [
@@ -51,6 +83,14 @@
   [
    "Kurat, värvipime oled või?!",
    "Bloody hell, are you colour-blind?!"
+  ],
+  [
+   "Kas roheline sai otsa?",
+   "Run out of green lights?"
+  ],
+  [
+   "Halloo! Punane!",
+   "Hello! Red light!"
   ]
  ],
  "wind": [
@@ -61,6 +101,14 @@
   [
    "Mu müts!",
    "My hat!"
+  ],
+  [
+   "Tõmbab ju!",
+   "Bit of a draught in here!"
+  ],
+  [
+   "Uks kinni! Külm on!",
+   "Shut the door! It's freezing!"
   ]
  ],
  "crash": [
@@ -81,6 +129,32 @@
   [
    "No lõpuks ometi!",
    "About bloody time!"
+  ],
+  [
+   "Aitäh! Ma juba kartsin.",
+   "Thanks! Had me worried there."
+  ],
+  [
+   "Vaat nii! Suur tänu!",
+   "There we go! Cheers!"
+  ]
+ ],
+ "bend": [
+  [
+   "Hoia kinni!",
+   "Hang on!"
+  ],
+  [
+   "Issand, mu selg!",
+   "Oh, my back!"
+  ],
+  [
+   "Kes mulle sülle kukkus?",
+   "Who just landed in my lap?"
+  ],
+  [
+   "Rahulikumalt kurvis!",
+   "Easy on the corners!"
   ]
  ]
 }

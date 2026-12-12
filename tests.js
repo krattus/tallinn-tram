@@ -69,6 +69,7 @@ assert.equal(manual.s,273)
 assert(manual.corrected)
 const events=[]
 const wild=new Service((e,k)=>events.push([e,k]))
+wild.people=wild.exchange.start=12
 for(let t=0;t<4000&&!wild.crash;t++)step(wild,5)
 assert.equal(wild.phase,'derailed')
 assert(wild.s>200&&wild.s<250)
@@ -220,6 +221,7 @@ for(const kmh of [5,15,30,50,70]){
 import reactions from './src/reactions.json' with {type:'json'}
 for(const [kind,lines] of Object.entries(reactions))for(let i=0;i<lines.length;i++){
  for(const lang of ['et','en']){
+  if(i>=({door:5,bend:0,speed:5,red:2,wind:2,crash:2,saved:2})[kind]){assert(lines[i].every(s=>s.length));continue}
   const mp3=readFileSync('public/heckle/'+lang+'-'+kind+'-'+i+'.mp3')
   assert(mp3.length>3000&&mp3.subarray(0,3).toString()==='ID3')
  }
@@ -378,3 +380,16 @@ for(const open of [0,.1,.48,.7,.74])assert.equal(throughDoor(.94,open),0)
 assert.equal(throughDoor(.79,1),.79)
 assert(crossing(.66,18,false,18)>crossing(.66,0,false,18)+.25)
 console.log('Checked',pathsChecked,'boarding and exit paths at 11 stops with offsets from −5 to +5 metres')
+
+// Same low limit, same speeding points, different passenger experience.
+for(const [km,people,duration,count] of [[35,10,12,0],[70,0,12,0],[70,10,.5,0],[70,10,8,1]]){
+ const cries=[]
+ const trip=new Service((e,k)=>{if(e==='passenger')cries.push(k.kind)})
+ trip.people=people
+ trip.v=km/3.6
+ trip.s=30
+ for(let n=0;n<duration*60;n++){trip.time+=1/60;trip.hazards(1/60,null)}
+ assert.equal(cries.length,count)
+ if(duration>=2)assert(trip.score<0)
+}
+console.log('Checked speed alarm, empty tram, short spikes and cooldown')

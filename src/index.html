@@ -30,6 +30,7 @@
 <main>
 <div id="world"></div>
 <section id="menu">
+  <div id="crew"><button id="tailor" class="glass"><img alt="" id="face"><span>My driver</span></button><button id="chooseMode" class="glass"><small>SHIFT MODE</small><span id="modeName"></span></button><button class="glass" id="career">Career & scores</button></div>
   <div id="title">
     <div class="kicker"><i></i>ESTONIA</div>
     <h1 aria-label="Tallinn Tram"><span>TALLINN</span><span>TRAM</span></h1>
@@ -41,6 +42,7 @@
     <button id="album" class="glass"><i data-icon="stamp"></i>Stamp book <strong id="stampTotal">0 / 4</strong></button>
   </div>
 </section>
+<button id="replay" class="primary" hidden>▶ Instant replay · Skip</button>
 <section id="game" hidden>
   <div id="cab" hidden>
     <svg preserveAspectRatio="none" viewBox="0 0 1440 900">
@@ -61,7 +63,7 @@
     <div id="schedule"></div>
   </button>
   <div id="rightInfo" class="hud"><i data-icon="clock"></i><span id="clock"></span><i data-icon="users"></i><span id="pax"></span></div>
-  <div id="points"><div class="hud" id="scoreBox"><strong id="score">0</strong> PTS</div><div id="ledger"></div></div>
+  <div id="points"><div class="hud" id="scoreBox"><strong id="score">0</strong> PTS</div><button class="hud" id="climate"></button><div id="ledger"></div></div>
   <div id="light" class="hud" hidden><b></b><span></span></div>
   <div id="heckle" hidden><strong></strong><small></small></div>
   <div id="wreck" class="hud" hidden><b></b><button id="recover" class="primary"></button></div>

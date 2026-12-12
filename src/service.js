@@ -47,12 +47,12 @@ export class Service {
     const start=route[origin]
     Object.assign(this,{time:start.arr,s:start.s,v:0,i:origin,origin,phase:'stopped',door:0,dwell:0,people:start.aboard,total:start.aboard,doorOpen:false,exchange:exchange(start,start.aboard),walkers:[],
       score:0,offset:0,assist,challenges,task:null,taskResults:[],results:[],collected:[],emit,action:0,corrected:false,angry:null,stranded:null,saved:false,crash:null,risk:0,force:0,waiting:null,
-      speeding:0,wind:0,nextYell:0,lines:{},incidents:{reds:0,denied:0,derailed:0,skipped:0},extra:0,catching:false,delay:0,arrival:0})
+      cast:Math.floor(Math.random()*24),alarm:0,speeding:0,wind:0,nextYell:0,lines:{},incidents:{reds:0,denied:0,derailed:0,skipped:0},extra:0,catching:false,delay:0,arrival:0})
   }
   get station(){return route[this.i]}
   get left(){return this.station.s-this.s}
   get limit(){return route[Math.max(this.i-1,0)].limit}
-  get stopping(){return this.v*this.v/(2*brake)}
+  get stopping(){return this.v*this.v/(2*brake*(this.grip||1))}
   get toBrake(){
     // The manual cue leaves 4.7 metres for reaction and final alignment.
     return this.left-(this.assist?Math.max(8.5,this.stopping+4):this.stopping+4.7)
@@ -83,8 +83,9 @@ export class Service {
     if(delta)this.emit('points',{delta,reason})
   }
   yell(kind){
+    if(!this.people&&kind!=='door'&&kind!=='saved')return
     const n=lines[kind].length
-    const i=this.lines[kind]===undefined?(kind==='door'?0:Math.floor(Math.random()*n)):(this.lines[kind]+1)%n
+    const i=this.lines[kind]===undefined?Math.floor(Math.random()*n):(this.lines[kind]+1)%n
     this.lines[kind]=i;this.nextYell=this.time+3.4
     this.emit('passenger',{kind,i,text:lines[kind][i]})
   }
@@ -109,7 +110,7 @@ export class Service {
     this.yell('door')
   }
   stop(){
-    this.offset=-this.left;this.v=0;this.action=0;this.catching=false
+    this.alarm=0;this.offset=-this.left;this.v=0;this.action=0;this.catching=false
     this.phase=this.doorOpen?'opening':'stopped'
     this.arrival=this.time;this.delay=this.time-this.station.arr
     this.checkTask(this.s,'stopped');this.emit('stopped')
@@ -131,10 +132,11 @@ export class Service {
       this.points(-10*unserved,'Left in the lurch ×'+unserved)
       if(this.dwell>=.82&&ex.on===st.on-1)this.points(75,'Brutal timing')
     }else if(this.saved)this.points(50,'Second chance')
+    this.emit('legDone',this.results.at(-1))
     if(last){this.phase='finished';this.emit('finish');return}
     this.dwell=0;this.i++;this.phase='driving';this.corrected=false;this.saved=false
     this.exchange=exchange(this.station,this.people)
-    if(this.challenges)this.task=taskFor(this,Math.random()<.5?0:1)
+    if(this.challenges)this.task=taskFor(this,(this.random||Math.random)()<.5?0:1)
     this.emit('depart')
   }
   recover(){
@@ -160,7 +162,6 @@ export class Service {
     if(excess>1){
       this.speeding+=dt
       if(this.speeding>=2){this.speeding-=2;this.points(excess>15?-25:-10,'Speeding')}
-      if(excess>10&&this.time>=this.nextYell)this.yell('speed')
     }else this.speeding=0
     if(this.door>.02&&km>1){
       if(this.wind<=0){
@@ -174,6 +175,16 @@ export class Service {
     const turn=yaw(this.s+8)-yaw(this.s-8)
     this.force=this.v*this.v*Math.atan2(Math.sin(turn),Math.cos(turn))/16
     const load=Math.abs(this.force)
+    // Passengers feel sustained lateral acceleration. On straight track
+    // reserve panic for extreme speed, independently of ticket penalties.
+    const bend=km>=40&&excess>6&&load>=3.4
+    const runaway=km>=65&&excess>=20
+    this.alarm=this.people?clamp(this.alarm+dt*(bend?2.5:runaway?1:-4),0,1):0
+    if((bend||runaway)&&this.alarm>=1&&this.time>=this.nextYell){
+      this.yell('speed')
+      this.nextYell=this.time+9
+      this.alarm=0
+    }
     this.risk=clamp(this.risk+dt*(excess>6&&load>5.6?(load-5.6)*.8:-1.2),0,1)
     if(this.risk>=1){
       this.crash={time:this.time,side:Math.sign(this.force),speed:km}
@@ -204,7 +215,7 @@ export class Service {
       if(this.catching){
         const decel=this.v*this.v/(2*Math.max(.01,prev))
         const creep=Math.min(2.3,Math.sqrt(2*Math.max(0,prev)*.83))
-        const change=this.v<creep?Math.min(creep-this.v,.82*dt):-Math.min(this.v,Math.max(.16,Math.min(1.65,decel))*dt)
+        const change=this.v<creep?Math.min(creep-this.v,.82*dt):-Math.min(this.v,Math.max(.16,Math.min(1.65*(this.grip||1),decel))*dt)
         this.v+=change
         this.action=clamp(change/(dt*brake),-1,1)
       }else{
@@ -214,7 +225,7 @@ export class Service {
         const slope=9.81*gradient(this.s)
         const coast=this.v>0?-.035-.00009*this.v*this.v-slope:0
         const traction=1.07-Math.max(0,this.v-12)*.027
-        let a=this.action<0?brake*this.action:this.action>0?traction*this.action-slope:coast
+        let a=this.action<0?brake*(this.grip||1)*this.action:this.action>0?traction*(this.grip||1)*this.action-slope:coast
         this.v=clamp(this.v+dt*a,0,100/3.6)
       }
       this.s+=this.v*dt
@@ -232,6 +243,11 @@ export class Service {
     }else if(this.phase==='opening'&&this.door===1){
       this.phase='boarding';this.emit('boarding')
     }else if(this.phase==='boarding'){
+      if(this.refuser&&this.exchange.exiting&&this.dwell>.06){
+        if(!this.holdUntil){this.holdUntil=this.time+3;this.story='refuse';this.talk=this.time;this.emit('refusing')}
+        if(this.time<this.holdUntil)return
+        this.refuser=false;this.holdUntil=0
+      }
       this.dwell=Math.min(1,this.dwell+dt/6)
       const ex=this.exchange
       let on=0,off=0

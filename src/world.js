@@ -1,3 +1,7 @@
+import {driver} from './driver.js'
+import {saloon} from './saloon.js'
+import {streetEvents} from './streetEvents.js'
+import {climate} from './climate.js'
 import {signals,aspect} from './signals.js'
 import {shopMaterials} from './shops.js'
 import {cityModels} from './buildings.js'
@@ -8,7 +12,7 @@ import {trams} from './rolling.js'
 import {crowds} from './crowds.js'
 import {loadActors} from './actors.js'
 
-export const cameras=['Cab','Street','Chase','Platform']
+export const cameras=['Cab','Street','Chase','Platform','Passenger','Driver']
 function skyDome(texture){
  const geo=new T.SphereGeometry(748,96,48)
  let pos=geo.attributes.position,uv=geo.attributes.uv
@@ -99,6 +103,14 @@ export async function createWorld(container){
  }
  window.addEventListener('resize',resize);resize()
  container.replaceChildren(renderer.domElement)
+ const inside=saloon(scene),events=streetEvents(scene),weather=climate(scene,sky,sun)
+ let operator,look
+ const ghostMat=new T.MeshBasicMaterial({color:0x64faff,transparent:true,opacity:.16,depthWrite:false})
+ const ghosts=[0,1,2].map(()=>{
+  const m=new T.Mesh(new T.BoxGeometry(2.3,3,9.8),ghostMat)
+  const trim=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:0x95ffff,transparent:true,opacity:.42}))
+  m.add(trim);scene.add(m);return m
+ })
  let lastShadow=-999,lastView,frameTime=0,previous=performance.now()
  const direction=new T.Vector3(-108,59,63)
  const buildings=cityModels(scene,()=>{lastShadow=-999})
@@ -115,6 +127,11 @@ export async function createWorld(container){
      cam.lookAt(local(side*.6,.25,2.7))
      cam.rotateZ(Math.sin(21*t)*.08*Math.exp(-t*2.6))
      fov=cam.aspect<1?87:53
+   }else if(mode===6){
+     const a=Math.sin(tm*.78)
+     cam.position.copy(v3(6+2*a,3.5+a,s+8+a*5));cam.lookAt(v3(0,1.6,s-3));fov=65
+   }else if(mode===5){
+     cam.position.copy(v3(.47,2.04,s+1.04));cam.lookAt(v3(0,1.85,s-1));fov=36
    }else if(mode===3&&g.angry){
      const at=g.angry.s,shift=g.angry.exiting?.76:0
      cam.position.copy(v3(4.33+shift,1.87,at+1.13))
@@ -135,10 +152,30 @@ export async function createWorld(container){
      cam.lookAt(v3(-.09,eye-(mode===0?.65:.22),s+7.1))
      cam.rotation.z+=shake*.07+Math.max(-.06,Math.min(.06,g.force*.008))
    }
+   inside(g,cam,mode===4&&!g.crash)
+   if(mode===4&&!g.crash)fov=cam.aspect<1?88:74
    cam.rotateY(-pan);cam.rotateX(tilt)
    if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
    sky.position.copy(cam.position)
-   const opposing=moveTram(g,mode>=2||!!g.crash)
+   const opposing=moveTram(g,mode>=2&&mode!==4||!!g.crash)
+   const nose=moveTram.sections[0]
+   const id=JSON.stringify(g.uniform)
+   if(!operator||look!==id){
+    if(operator){operator.removeFromParent();operator.children[0].geometry.dispose();operator.children[0].material.dispose()}
+    operator=driver(g.uniform);operator.position.set(0,1.84,1);look=id
+   }
+   if(operator.parent!==nose)nose.add(operator)
+   operator.rotation.y=Math.PI+.15*Math.sin(tm*.9)
+   operator.rotation.z=g.force*.035
+   ghosts.forEach((o,i)=>{
+    o.visible=g.ghost!=null&&Math.abs(g.ghost-s)>4&&Math.abs(g.ghost-s)<220
+    if(o.visible){const at=g.ghost-5-i*10.34;o.position.copy(v3(0,1.7,at));o.rotation.y=yaw(at)}
+   })
+   mats.windscreen.opacity=mode===5?.16:.56
+   events(g);weather(g,cam,mode)
+   mats.window.emissive.set(g.night?0xd99241:0)
+   mats.road.roughness=[2,5].includes(g.sky)?.17:.84
+   mats.road.color.set(g.sky===3?0xc8d8ef:0xffffff)
    const now=performance.now()
    const elapsed=Math.min(.09,(now-previous)*.001)
    movePassengers(g,elapsed);moveCars(g,elapsed);previous=now

@@ -32,10 +32,21 @@ for(const [j,lang] of ['et','en'].entries()){
   })
  }
 }
-const samples=process.argv[2]==='--screams'?screams:process.argv[2]==='--test'?test:null
+const extra=[]
+const cast=['IKne3meq5aSn9XLyUdCD','XrExE9yKIg1WjnnlVkGX','nPczCjzI2devNBz1zQrb','Xb7hH8MSUJpSbSDYk0k2','onwK4e9ZLuTAKqWW03F9','FGY2WhTYpPnrIDTdsKH5',...voices]
+for(const [kind,start] of Object.entries({door:5,bend:0,speed:5,red:2,saved:2,wind:2})){
+ for(let i=start;i<reactions[kind].length;i++){
+  const voice=cast[(extra.length/2)%cast.length]
+  const tone={door:['annoyed','shouting','sarcastic','out of breath','urgent','angry'][i-5],bend:['alarmed','startled','incredulous','shouting'][i],speed:'nervous',red:i===2?'sarcastic':'shouting',saved:'relieved',wind:'annoyed'}[kind]
+  for(const [j,lang] of ['et','en'].entries())extra.push({name:lang+'-'+kind+'-'+i,endpoint:'text-to-speech/'+voice,body:{
+   text:'['+tone+'] '+reactions[kind][i][j],model_id:'eleven_v3',language_code:lang
+  }})
+ }
+}
+const samples=process.argv[2]==='--extra'?extra:process.argv[2]==='--screams'?screams:process.argv[2]==='--test'?test:null
 const folder=new URL('../audio-preview/',import.meta.url)
 if(!samples){
- console.log('Use --test to render one short Estonian shout and one tram door sound. Use --screams for three crowd screams and fourteen spoken reactions. This uses ElevenLabs credits. Existing clips will be skipped.')
+ console.log('Use --extra for additional bilingual passenger dialogue. Use --test to render one short Estonian shout and one tram door sound. Use --screams for three crowd screams and fourteen spoken reactions. This uses ElevenLabs credits. Existing clips will be skipped.')
  process.exit(0)
 }
 mkdirSync(folder,{recursive:true,mode:0o700})

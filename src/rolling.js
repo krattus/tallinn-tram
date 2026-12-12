@@ -5,7 +5,9 @@ import {line,back} from './layout.js'
 const black=0x101c29,red=0xe32930,white=0xffffff,steel=0x808d99
 import {unit,doors} from './boarding.js'
 // Three articulated low-floor modules, with one-sided plug doors.
-function car(section,reverse){
+function car(section,reverse,model=0){
+ const red=[0xe32930,0x15755f,0x962b28][model],white=[0xffffff,0xffdfa6,0xffbe4d][model]
+ 
  const b=new Batch(),panels=[new Batch(),new Batch()]
  const front=section===0,rear=section===2
  const nose=front?-1.5:-.26,tail=rear?-10.16:-10.08
@@ -144,6 +146,19 @@ function car(section,reverse){
   b.face(0,1.063,.039,-.213,.017,0x3993b5)
   b.box(0,.341,-.032,.165,.036,.039,black)
  }
+ if(model){
+  for(let side of [-1,1]){
+   b.box(side*1.16,2.83,mid,.06,.106,len,red)
+   b.box(side*1.16,1.19,mid,.05,.062,len,model===1?0xb68749:0xefe3bd)
+   for(let i=0;i<6;i++)b.box(side*1.159,2.347,nose-.62-i*1.36,.035,.32,.045,white)
+  }
+  b.box(0,3.25,-3,1.74,.27,1.72,red)
+  if(front){
+   b.box(0,.41,.06,1.86,.165,.12,black)
+   b.beam([0,.84,.03],[0,.84,.18],.28,0xffedba,.28,20)
+   b.box(0,1.774,-.091,.052,1.31,.066,white)
+  }
+ }
  const g=b.finish()
  const leaves=panels.map(p=>p.finish())
  g.add(...leaves)
@@ -163,7 +178,16 @@ export function trams(scene){
    scene.add(obj.g)
    return obj
  }))
+ let lastModel=0
  const move=(game,outside)=>{
+  if((game.model||0)!==lastModel){
+   lastModel=game.model||0
+   fleet[0].forEach((obj,i)=>{
+    const fresh=car(i,false,lastModel)
+    obj.g.clear();obj.g.add(...fresh.g.children.slice())
+    obj.leaves=fresh.leaves;obj.riders=fresh.riders
+   })
+  }
   // The return service follows the mapped opposite rails, including the terminal loops.
   const other=(game.time*8.4+4930)%1440
   const where=5726-game.s

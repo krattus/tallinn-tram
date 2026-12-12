@@ -1,3 +1,4 @@
+import {retryDownload,binary} from './reconnect.js'
 import * as T from 'three'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import manifest from '../public/oldtown/index.json' with {type:'json'}
@@ -74,11 +75,11 @@ async function fetchDistrict(i){
  const loader=new T.TextureLoader(),count=chunks[i][2]
  const base='oldtown/'+i
  const [meshes,...images]=await Promise.all([
-   fetch(base+'.bin').then(async r=>{
+   binary(base+'.bin').then(async r=>{
     if(!r.ok)throw new Error('Missing district '+i)
     return decodeBuildings(i,new Uint8Array(await r.arrayBuffer()))
    }),
-   ...Array.from({length:count},(_,k)=>loader.loadAsync(base+'-'+k+'.webp'))
+   ...Array.from({length:count},(_,k)=>retryDownload(()=>loader.loadAsync(base+'-'+k+'.webp')))
  ])
  const group=new T.Group()
  meshes.forEach((geom,j)=>{

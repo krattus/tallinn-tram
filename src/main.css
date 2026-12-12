@@ -546,3 +546,37 @@ input[type=checkbox]{width:21px;height:21px;accent-color:var(--lime)}
  #handle{font-size:7px}
  .speed span{font-size:8px}
 }
+#crew{position:absolute;top:var(--gap);left:6.5vw;display:flex;gap:10px;align-items:center}
+#crew button{height:56px;min-height:0;padding:0 19px;font-size:15px;border-radius:16px}
+#crew #tailor{padding-left:5px}#face{width:48px;height:48px;background:linear-gradient(130deg,#ffc453,#d98946);border-radius:12px}
+#crew #chooseMode{flex-direction:column;gap:3px;align-items:start}#crew small,.modes small{font-size:10px;color:var(--lime);font-weight:800;letter-spacing:.13em}
+#modal:has(.locker){width:min(800px,95vw)}
+.locker{display:grid;grid-template-columns:40% 1fr;gap:22px;align-items:center}
+#portrait{border-radius:24px;overflow:hidden;background:radial-gradient(circle at 50% 64%,#ffefab,#f8ac40);aspect-ratio:1}
+#shuffle{width:100%;margin-top:12px}
+.kit,.modes,.trophies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kit label{font-weight:650;text-transform:capitalize;font-size:13px;color:#d3dfec}
+.kit select,.kit input{font:600 15px Inter;width:100%;padding:10px;border-radius:9px;background:#112032;border:1px solid #ffffff38;color:white;margin-top:6px}
+.wide{grid-column:span 2}.modes{gap:7px}.modes button,.trophies span{border-radius:10px;border:1px solid #ffffff24;font:650 14px Inter;justify-content:start;padding:14px 10px;white-space:normal;text-align:left;background:#12223a}
+.modes button:hover,.modes button.picked,.earned{border-color:var(--lime);color:var(--lime);background:#403633}
+#brief{min-height:45px;font-size:14px}.trophies span{font-size:13px}
+#climate{font-size:12px;padding:7px 10px;margin-top:6px;pointer-events:auto}
+#replay{position:absolute;left:50%;bottom:6%;translate:-50% 0;z-index:30}
+#paper canvas{height:auto}
+#notice{white-space:normal;max-width:88vw;width:max-content}
+@media(max-width:810px){
+ #crew{left:5vw;right:5vw;top:calc(var(--gap) + 60px);gap:6px}
+ #crew button{height:46px;font-size:12px;padding:0 10px}
+ #face{width:35px;height:35px}#crew small{font-size:9px}
+ .locker{grid-template-columns:1fr;gap:10px}
+ .locker>div:first-child{display:flex;gap:12px;align-items:center}
+ #portrait{width:48%}#shuffle{width:48%;font-size:14px}
+ .kit{gap:8px}.kit select,.kit input{padding:8px;font-size:14px}
+ .modes button{font-size:12px;padding:11px 7px}
+}
+@media(max-height:650px) and (orientation:landscape){
+ #crew{top:auto;left:auto;right:4vw;bottom:18%;display:grid;width:165px}
+ #crew button{height:40px;font-size:13px}#face{height:34px;width:34px}
+}
+@media(max-width:420px){#crew button{padding:0 6px;font-size:11px;gap:4px}#crew{left:3vw;right:2vw}}
+@media(max-height:690px) and (orientation:portrait){#title{top:54%;--size:11vh}#crew{top:70px}}

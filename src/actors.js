@@ -1,3 +1,4 @@
+import {retryDownload,binary} from './reconnect.js'
 import * as T from 'three'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {mats} from './mesh.js'
@@ -31,8 +32,8 @@ const library={}
 async function load(name){
  const path='street/'+name
  const [list,map]=await Promise.all([
-   fetch(path+'.bin').then(async r=>readModels(new Uint8Array(await r.arrayBuffer()))),
-   new T.TextureLoader().loadAsync(path+'.webp')
+   binary(path+'.bin').then(async r=>readModels(new Uint8Array(await r.arrayBuffer()))),
+   retryDownload(()=>new T.TextureLoader().loadAsync(path+'.webp'))
  ])
  map.colorSpace=T.SRGBColorSpace;map.flipY=false;map.anisotropy=4
  if(name==='people')list.forEach((geo,i)=>skin(geo,i>>1))
@@ -70,9 +71,9 @@ export function rider(id){
 const ramp=(v,a,b)=>T.MathUtils.smoothstep(v,a,b)
 const pockets=new Set([2,7,9])
 const coats=new Set([0,3,8,12])
-// The late commuter's loose sleeves need to rotate away from the hips.
+// Loose sleeves need to rotate away from the hips.
 // Follow mesh connectivity below the armpits, including coincident UV seams.
-function sleeves(geo){
+function sleeves(geo,id){
  const p=geo.attributes.position,h=geo.boundingBox.max.y
  const parent=Array.from({length:p.count},(_,i)=>i)
  const root=i=>parent[i]===i?i:(parent[i]=root(parent[i]))
@@ -81,12 +82,12 @@ function sleeves(geo){
   const key=[p.getX(i),p.getY(i),p.getZ(i)].join('/')
   if(same.has(key))parent[i]=same.get(key)
   else same.set(key,i)
-  if(Math.abs(p.getX(i))>.16*h&&p.getY(i)<.58*h)seeds.push(i)
+  if(Math.abs(p.getX(i))>.144*h&&p.getY(i)<.58*h&&p.getY(i)>.45*h)seeds.push(i)
  }
  const idx=geo.index.array
  for(let k=0;k<idx.length;k+=3){
   const a=idx[k],b=idx[k+1],c=idx[k+2]
-  if(Math.max(p.getY(a),p.getY(b),p.getY(c))>.68*h)continue
+  if(Math.max(p.getY(a),p.getY(b),p.getY(c))>(id===4?.625:.68)*h)continue
   parent[root(b)]=root(a);parent[root(c)]=root(a)
  }
  const arms=new Set(seeds.map(root))
@@ -95,15 +96,15 @@ function sleeves(geo){
 // Bone weights in standing pose, shared by everyone wearing the same outfit.
 function skin(geo,id){
  const p=geo.attributes.position,H=geo.boundingBox.max.y
- const separate=id===13&&sleeves(geo)
+ const separate=(id===13||id===4)&&sleeves(geo,id)
  const w=new Float32Array(p.count*4),idx=new Uint16Array(p.count*4)
  for(let i=0;i<p.count;i++){
   const x=p.getX(i)/H,y=p.getY(i)/H,a=Math.abs(x),side=x>0?1:0,k=i*4
   if(separate&&y>.385&&y<.842){
    const shoulder=ramp(a,.078,.132)*(1-ramp(y,.747,.84))
-   const mix=ramp(y,.63,.704)
+   const mix=id===4?ramp(y,.55,.625):ramp(y,.59,.68)
    const arm=(separate(i)?1-mix:0)+mix*shoulder
-   const upper=ramp(y,.562,.636),spine=ramp(y,.57,.68),head=ramp(y,.806,.864)
+   const upper=ramp(y,.554,.648),spine=ramp(y,.57,.68),head=ramp(y,.806,.864)
    idx.set([9+side,11+side,y>.8?2:0,1],k)
    const rest=y>.8?head:1-spine
    w.set([arm*upper,arm*(1-upper),(1-arm)*rest,(1-arm)*(1-rest)],k)
@@ -148,13 +149,13 @@ export function human(id,variant=0){
   bones.push(thigh,shin,foot)
  }
  for(const d of [-1,1])bones.push(bone(spine,d*h*.115,h*.181,0))
- if(id===13)for(let k=0;k<2;k++)bones.push(bone(bones[9+k],(k?1:-1)*h*.033,-h*.16,-.019))
+ if(id===13||id===4)for(let k=0;k<2;k++)bones.push(bone(bones[9+k],(k?1:-1)*h*.033,-h*.16,-.019))
  mesh.bind(new T.Skeleton(bones))
  const scale=.976+.048*(variant%1)
  body.scale.set(scale*(.96+.10*((variant*3.3)%1)),scale,scale)
  body.add(shadow(1.15,.87,.018))
  const swing=coats.has(id)?.78:1
- body.userData.pose=(now,phase,walk,distance,heading=0,rage=0)=>{
+ body.userData.pose=(now,phase,walk,distance,heading=0,reaction=-1)=>{
   mesh.geometry=list[id*2+(distance<24?1:0)]
   const breath=Math.sin(now*1.91+variant*12),shift=Math.sin(now*.77+variant*17)
   const stride=Math.cos(phase)*walk
@@ -163,11 +164,17 @@ export function human(id,variant=0){
   pelvis.rotation.set(.007,.105*stride,.018*shift+.025*walk*Math.sin(phase))
   spine.rotation.set(.023+walk*.044,-.247*stride+.08*shift,-.030*shift)
   neck.rotation.set(.03+.055*breath,heading+.24*Math.sin(.89*now+13*variant)-.07*stride,.027*shift)
-  if(rage){
-   spine.rotation.x+=rage*.14
-   spine.rotation.y+=rage*.20*Math.sin(10*now)
-   neck.rotation.x+=rage*.14*Math.sin(15*now)
-   pelvis.position.y+=rage*.046*Math.abs(Math.sin(10*now))
+  // Local time keeps each response independent of the global idle cycle.
+  const t=reaction-.32*variant,style=Math.floor(variant*19)%4
+  const amount=(1-.85*walk)*ramp(t,0,.42)*(1-ramp(t,1.45+variant*.65,2.58+variant*.5))
+  const beat=Math.sin(t*(6+variant*2)),side=variant<.5?-1:1
+  if(amount){
+   const shrug=style===1
+   spine.rotation.x+=amount*(shrug?-.08:.11+.035*beat)
+   spine.rotation.y+=amount*side*(style===2?.29:.095)*beat
+   neck.rotation.y=neck.rotation.y*(1-amount)+amount*(style===0?.36:.16)*beat
+   neck.rotation.x+=amount*(style===3?.14*beat:-.075)
+   neck.rotation.z+=side*amount*(shrug?.16:.06)
   }
   for(let k=0;k<2;k++){
    const q=phase+Math.PI*k
@@ -178,10 +185,19 @@ export function human(id,variant=0){
    bones[5+k*3].rotation.x=-hip-flex+.24*walk*Math.max(0,-Math.sin(q))
    const arm=bones[9+k]
    arm.rotation.x=-.041+(.22*walk*Math.cos(q)+.033*breath)*(id===5?.4:1)
-   const wave=Math.sin(11*now+k*1.85)
-   arm.rotation.z=(k?1:-1)*(.019+.015*breath+rage*(1.12+.39*wave))
-   arm.rotation.x-=rage*(.41+.19*Math.cos(8*now+k*3))
-   if(id===13)bones[11+k].rotation.set(-.44*rage,0,(k?1:-1)*rage*(1.21+.29*Math.cos(12*now+k*1.85)))
+   const sign=k?1:-1
+   arm.rotation.z=sign*(.019+.015*breath)
+   // Keep pocketed hands and joined clothing in place. Free forearms
+   // flex forward about the elbow, carrying the wrist and hand together.
+   const elbow=bones[11+k]
+   if(elbow){
+    const lift=amount*(style===1?.72:sign===side?1:.18)
+    arm.rotation.z+=sign*lift*(style===1?.36:.20)
+    arm.rotation.x-=lift*(.38+.08*beat)
+    elbow.rotation.x=-lift*(1.37+.18*beat)
+    elbow.rotation.z=sign*lift*.25*beat
+   }
+
   }
  }
  return body
