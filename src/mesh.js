@@ -34,9 +34,9 @@ export function position(obj,x,y,s,path=line){
  obj.position.copy(v3(x,y,s,path));obj.rotation.y=yaw(s,path)
 }
 export const mats={}
-const lit=new Set(['wall','plain','concrete','ballast','road','leaves','grass','stone','track','bark','rail','glass','window','marking','render'])
+const lit=new Set(['wall','plain','concrete','ballast','road','leaves','grass','stone','track','bark','rail','glass','window','pane','marking','render','timber','masonry','curtains'])
 function material(name,map,params={}){
- const Mat=['rail','track','road','glass','window'].includes(name)?T.MeshStandardMaterial:lit.has(name)?T.MeshLambertMaterial:T.MeshBasicMaterial
+ const Mat=['rail','track','road','glass','window','pane'].includes(name)?T.MeshStandardMaterial:lit.has(name)?T.MeshLambertMaterial:T.MeshBasicMaterial
  const m=new Mat({vertexColors:true,side:T.DoubleSide,map,...params})
  mats[name]=m
  return m
@@ -95,6 +95,51 @@ export async function textures(){
   })
  }
  material('concrete',setupMap(slabs),{color:new T.Color(1.53,1.77,2.12)})
+ // Painted boards, cut limestone and recessed sash glazing in Kadriorg.
+ const grain=rand(954)
+ material('timber',canvas(1024,512,c=>{
+  for(let j=0;j<16;j++){
+   const g=c.createLinearGradient(0,j*32,0,j*32+32)
+   for(const [v,t] of [[0,129],[.12,209],[.84,233],[.93,249],[1,164]])g.addColorStop(v,'rgb('+[t,t,t]+')')
+   c.fillStyle=g;c.fillRect(0,j*32,1024,32)
+   for(let k=0;k<73;k++){
+    c.fillStyle=grain()>.5?'#fff2':'#5551'
+    c.fillRect(grain()*1024,j*32+grain()*31,grain()*190,grain()*1.45)
+   }
+  }
+  c.globalAlpha=.07;c.drawImage(grime.image,0,0,1024,512)
+ }))
+ material('masonry',canvas(512,256,c=>{
+  c.fillStyle='#64635e';c.fillRect(0,0,512,256)
+  for(let j=0;j<8;j++){
+   for(let x=-75*grain();x<512;){
+    const w=53+69*grain(),k=167+Math.floor(grain()*80)
+    c.fillStyle='rgb('+[k,k,k]+')';c.fillRect(x+2,j*32+2,w-3,29)
+    x+=w
+   }
+  }
+  c.globalAlpha=.29;c.drawImage(grime.image,0,0,512,256)
+ }))
+ material('curtains',canvas(1152,256,c=>{
+  for(let i=0;i<6;i++){
+   c.save();c.translate(i*192,0)
+   const g=c.createLinearGradient(0,0,0,256)
+   g.addColorStop(0,'#1d2931');g.addColorStop(.31,i===3?'#98836b':'#788792')
+   g.addColorStop(.64,'#43505b');g.addColorStop(1,'#212c36')
+   c.fillStyle=g;c.fillRect(0,0,192,256)
+   const span=9+grain()*59
+   for(let j=0;j<span;j++){
+    c.fillStyle='rgba(212,204,184,'+(.44+.128*Math.sin(j*.57))+')'
+    c.fillRect(j,0,1,256);c.fillRect(191-j,0,1,256)
+   }
+   if(i===1||i===4){
+    c.fillStyle='#cac5b9';c.fillRect(0,0,192,i===1?106:63)
+    c.fillStyle='#716d66';c.fillRect(0,i===1?105:62,192,3)
+   }
+   c.globalAlpha=.14;c.drawImage(sky.image,sky.image.width*i/8,sky.image.height*.34,sky.image.width/8,sky.image.height*.16,0,0,192,256)
+   c.restore()
+  }
+ }))
  material('render',canvas(512,512,c=>{
   c.fillStyle='#e1dfda';c.fillRect(0,0,512,512)
   c.globalAlpha=.32;c.drawImage(track.image,0,0,512,512)
@@ -159,6 +204,7 @@ export async function textures(){
   for(let x of [51,294,841])c.fillRect(x,0,2,512)
  }),{transparent:true,opacity:.76,depthWrite:false,forceSinglePass:true})
  material('glass',null,{color:0x354456,metalness:.57,roughness:.18,envMapIntensity:1.15})
+ material('pane',null,{color:0x647887,metalness:.49,roughness:.18,envMapIntensity:1.71,transparent:true,opacity:.32,depthWrite:false,forceSinglePass:true})
  material('window',null,{color:0x596b73,metalness:.32,roughness:.16,envMapIntensity:1.15,transparent:true,opacity:.44,depthWrite:false})
  material('timetable',canvas(240,390,c=>{
   c.fillStyle='#e8e7d8';c.fillRect(0,0,240,390)

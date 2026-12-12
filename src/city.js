@@ -1,3 +1,5 @@
+import {kadriorg} from './kadriorg.js'
+import {windows} from './windows.js'
 import {shops,tondi} from './shops.js'
 import {vehicle} from './actors.js'
 import {groundAt} from './terrain.js'
@@ -195,6 +197,8 @@ function district(idx){
  const b=new Batch(null,true),local=new Batch(line),random=rand(741+idx)
  if(idx===0)tondi(b)
  shops(b,a,z)
+ windows(b,a,z)
+ kadriorg(b,a,z)
  for(let record of data.buildings)if(near(record)&&!covered.has(record[1]))block(b,record)
  for(let [s,k,p] of data.parks)if(near([s]))cap(b,loop(p),k?-.126:-.128,k?0x42778a:0xecf4d4,k?'plain':'grass')
  for(let record of data.roads)if(near(record))street(b,record)

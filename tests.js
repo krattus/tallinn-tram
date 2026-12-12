@@ -93,7 +93,14 @@ for(let i=0;i<30;i++){
  assert.equal(list.length,model.chunks[i][3])
  for(let j=0;j<model.chunks[i][2];j++){
   assert.equal(readFileSync('public/oldtown/'+i+'-'+j+'.webp').toString('ascii',8,12),'WEBP')
-  assert.equal(list[j].getAttribute('uv').count,list[j].getAttribute('position').count)
+  const uv=list[j].getAttribute('uv'),rect=list[j].getAttribute('region')
+  assert.equal(uv.count,list[j].getAttribute('position').count)
+  assert(uv.array.every(Number.isFinite))
+  assert.equal(!!rect,j>=model.chunks[i][2]-model.chunks[i][4])
+  if(rect){
+   assert.equal(rect.count,uv.count)
+   for(let k=0;k<rect.count;k++)assert(rect.getX(k)<rect.getZ(k)&&rect.getY(k)<rect.getW(k))
+  }
   images++
  }
  for(let g of list){

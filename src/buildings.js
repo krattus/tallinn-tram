@@ -7,7 +7,7 @@ const chunks=manifest.chunks
 // Local X and Z are signed centimetres / 2 relative to a district origin.
 // Heights are absolute centimetres. UVs have their origin at the top left.
 export function decodeBuildings(i,bytes){
- const [e,n,textureCount,count]=chunks[i]
+ const [e,n,textureCount,count,repeats=0]=chunks[i]
  const raw=bytes[0]===31&&bytes[1]===139?gunzipSync(bytes):bytes
  const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength)
  const meshes=[]
@@ -15,15 +15,24 @@ export function decodeBuildings(i,bytes){
  for(let j=0;j<count;j++){
   const nv=view.getUint32(off,true),ni=view.getUint32(off+4,true)
   off+=8
-  const v=new Float32Array(nv*3),uv=new Uint16Array(nv*2)
-  for(let h=0;h<nv;h++,off+=10){
+  // Detailed buildings store the original repeating texture coordinates and
+  // a normalised atlas rectangle. Photo façades use compact absolute UVs.
+  const tiled=j>=textureCount-repeats&&j<textureCount
+  const v=new Float32Array(nv*3),uv=tiled?new Float32Array(nv*2):new Uint16Array(nv*2)
+  const region=tiled?new Uint16Array(nv*4):null
+  for(let h=0;h<nv;h++,off+=tiled?22:10){
    const x=e+.02*view.getInt16(off,true),z=-n+.02*view.getInt16(off+4,true)
    let y=.01*view.getInt16(off+2,true)
    const base=groundAt(x,-z)
    // Extend foundation edges through the smoothed terrain.
    if(y<base+1.1)y=Math.min(y,base-.32)
    v.set([x,y,z],h*3)
-   uv[h*2]=view.getUint16(off+6,true);uv[h*2+1]=view.getUint16(off+8,true)
+   if(tiled){
+    uv[h*2]=view.getFloat32(off+6,true);uv[h*2+1]=view.getFloat32(off+10,true)
+    for(let k=0;k<4;k++)region[4*h+k]=view.getUint16(off+14+2*k,true)
+   }else{
+    uv[h*2]=view.getUint16(off+6,true);uv[h*2+1]=view.getUint16(off+8,true)
+   }
   }
   const geom=new T.BufferGeometry()
   const Elem=nv>65535?Uint32Array:Uint16Array
@@ -32,7 +41,8 @@ export function decodeBuildings(i,bytes){
    indices[h]=nv>65535?view.getUint32(off,true):view.getUint16(off,true)
   geom.setIndex(new T.BufferAttribute(indices,1))
   geom.setAttribute('position',new T.BufferAttribute(v,3))
-  if(j<textureCount)geom.setAttribute('uv',new T.BufferAttribute(uv,2,true))
+  if(j<textureCount)geom.setAttribute('uv',new T.BufferAttribute(uv,2,!tiled))
+  if(tiled)geom.setAttribute('region',new T.BufferAttribute(region,4,true))
   const ao=new Uint8Array(nv*3)
   for(let k=0;k<nv;k++){
    const h=v[k*3+1]-groundAt(v[k*3],-v[k*3+2])
@@ -45,6 +55,20 @@ export function decodeBuildings(i,bytes){
  }
  if(off!==raw.length)throw new Error('Incomplete building data for district '+i)
  return meshes
+}
+// I3S regions repeat within their own atlas rectangle. Use unwrapped
+// derivatives for mip selection to avoid blurry seams at integer repeats.
+function repeatMaterials(shader){
+ shader.vertexShader='attribute vec4 region; varying vec4 atlasRect;\n'+shader.vertexShader
+  .replace('#include <uv_vertex>','#include <uv_vertex>\n atlasRect=region;')
+ shader.fragmentShader='varying vec4 atlasRect;\n'+shader.fragmentShader
+  .replace('#include <map_fragment>',`
+    vec2 tileSize=atlasRect.zw-atlasRect.xy;
+    vec2 tileUV=atlasRect.xy+fract(vMapUv)*tileSize;
+    vec4 tileColor=textureGrad(map,tileUV,dFdx(vMapUv)*tileSize,dFdy(vMapUv)*tileSize);
+    diffuseColor*=tileColor;
+  `)
+  .replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=tileColor.rgb;')
 }
 async function fetchDistrict(i){
  const loader=new T.TextureLoader(),count=chunks[i][2]
@@ -61,11 +85,12 @@ async function fetchDistrict(i){
   const map=images[j]||null
   if(map){
    map.colorSpace=T.SRGBColorSpace
-   map.flipY=false;map.anisotropy=4
+   map.flipY=false;map.anisotropy=8
   }
   // Photo textures already contain some directional lighting.
   const mat=new T.MeshLambertMaterial({map,color:map?0xf2f3f4:0xb6b0a4,vertexColors:true,flatShading:true,side:T.DoubleSide,
     emissive:map?0x999da2:0x000000,emissiveMap:map,emissiveIntensity:.62})
+  if(geom.hasAttribute('region'))mat.onBeforeCompile=repeatMaterials
   const mesh=new T.Mesh(geom,mat)
   mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh)
  })
