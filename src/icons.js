@@ -1,4 +1,5 @@
 let icons={
+ settings:'<path d="M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
  map:'<path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/>',
  link:'<path d="M2 12h20m-7-7 7 7-7 7"/>',
  play:'<path fill="currentColor" d="M5 4a1 1 0 0 1 2-1l14 8a1.1 1.1 0 0 1 0 2L7 21a1.1 1.1 0 0 1-2-1Z"/>',

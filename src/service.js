@@ -1,3 +1,5 @@
+import {taskFor} from './tasks.js'
+import {gradient} from './terrain.js'
 import {stops} from './layout.js'
 // The distance is measured along the OSM centreline. The timetable, speed
 // limits and boarding counts are for this simulated service.
@@ -26,24 +28,33 @@ export function clock(t){
 }
 export const brake=1.24
 export class Service {
-  constructor(emit=()=>{},assist=true,origin=0){
+  constructor(emit=()=>{},assist=true,origin=0,challenges=false){
     const start=route[origin]
     Object.assign(this,{time:start.arr,s:start.s,v:0,i:origin,origin,phase:'stopped',door:0,dwell:0,people:start.aboard,total:start.aboard,penalty:0,
-      score:0,offset:0,assist,results:[],collected:[],emit,action:0,corrected:false,catching:false,delay:0,arrival:0})
+      score:0,offset:0,assist,challenges,task:null,taskResults:[],results:[],collected:[],emit,action:0,corrected:false,closeRequested:false,catching:false,delay:0,arrival:0})
   }
   get station(){return route[this.i]}
   get left(){return this.station.s-this.s}
   get limit(){return route[Math.max(this.i-1,0)].limit}
   get stopping(){return this.v*this.v/(2*brake)}
   get toBrake(){
-    // A latched B8 must reach the assist zone (8.5 m) or the manual stop zone (5 m).
-    const lead=this.assist?clamp(this.v*.47,5.2,7.8):4.7
-    return this.left-this.stopping-lead
+    // The manual cue leaves 4.7 metres for reaction and final alignment.
+    return this.left-(this.assist?Math.max(8.5,this.stopping+4):this.stopping+4.7)
   }
   get secret(){return secrets.find(k=>this.s>=route[k.after].s&&this.s>k.s-210&&this.s<k.s+15&&!this.collected.includes(k.name))}
+  checkTask(prev,event){
+    if(!this.task)return
+    const won=this.task.check(prev,event)
+    if(won===undefined)return
+    const result={name:this.task.name,won}
+    this.taskResults.push(result);this.task=null
+    if(won)this.score+=100
+    this.emit('task',result)
+  }
   horn(){
     let k=this.secret
     this.emit('horn')
+    this.checkTask(this.s,'horn')
     if(k){
       this.collected.push(k.name);this.score+=100
       this.emit('stamp',k)
@@ -54,7 +65,10 @@ export class Service {
       this.time+=9;this.penalty+=80;this.corrected=true
       this.s=this.station.s;this.v=0;this.stop()
     }else if(this.phase==='stopped'){
-      this.phase='opening';this.dwell=0;this.emit('opening')
+      this.phase='opening';this.dwell=0;this.closeRequested=false;this.emit('opening')
+    }else if(this.phase==='boarding'){
+      this.closeRequested=!this.closeRequested
+      this.emit('requested')
     }else if(this.phase==='ready'){
       this.phase='closing';this.emit('closing')
     }else if(this.phase==='driving' && Math.abs(this.left)<=5&&this.v<.08){
@@ -64,7 +78,7 @@ export class Service {
   stop(){
     this.offset=-this.left;this.v=0;this.action=0;this.catching=false;this.phase='stopped'
     this.arrival=this.time;this.delay=this.time-this.station.arr
-    this.emit('stopped')
+    this.checkTask(this.s,'stopped');this.emit('stopped')
   }
   finishStop(){
     const st=this.station,last=this.i===route.length-1
@@ -73,7 +87,9 @@ export class Service {
     this.results.push({score,arr:this.delay,dep:d,error:this.offset,corrected:this.corrected})
     this.score+=score
     if(last){this.phase='finished';this.emit('finish');return}
-    this.dwell=0;this.i++; this.phase='driving';this.penalty=0;this.corrected=false;this.emit('depart')
+    this.dwell=0;this.i++; this.phase='driving';this.penalty=0;this.corrected=false
+    if(this.challenges)this.task=taskFor(this,Math.random()<.5?0:1)
+    this.emit('depart')
   }
   tick(dt,power=0,braking=0){
     if(this.phase==='finished')return
@@ -81,31 +97,39 @@ export class Service {
     const st=this.station
     if(this.phase==='driving'){
       const prev=this.left
-      if(this.assist&&prev<=8.5&&prev>=-.1&&this.v<=4.35&&this.v>.05)this.catching=true
+      // Engage on the stopping curve, including at the highest attainable
+      // speed. Once engaged, integrate a constant-deceleration approach
+      // ending at the marker. A slower tram can creep the final few metres.
+      if(this.assist&&prev>=0&&this.v>.05&&prev<=Math.max(8.5,this.stopping+4))this.catching=true
       if(this.catching){
-        let target=Math.min(2.3,Math.sqrt(Math.max(prev,0)*2*1.26))
-        const change=clamp(target-this.v,-1.65*dt,1.05*dt)
+        const decel=this.v*this.v/(2*Math.max(.01,prev))
+        const creep=Math.min(2.3,Math.sqrt(2*Math.max(0,prev)*.83))
+        const change=this.v<creep?Math.min(creep-this.v,.82*dt):-Math.min(this.v,Math.max(.16,Math.min(1.65,decel))*dt)
         this.v+=change
-        this.action=change<0?-1:change>0?.2:0
+        this.action=clamp(change/(dt*brake),-1,1)
       }else{
         this.action=braking?-clamp(braking,0,1):clamp(power,0,1)
-        const coast=-.035-.00009*this.v*this.v
+        // Track gradient changes coasting and traction. Service brake
+        // effort stays compensated so the B8 cue remains predictable.
+        const slope=9.81*gradient(this.s)
+        const coast=this.v>0?-.035-.00009*this.v*this.v-slope:0
         const traction=1.07-Math.max(0,this.v-12)*.027
-        let a=this.action<0?brake*this.action:this.action>0?traction*this.action:coast
+        let a=this.action<0?brake*this.action:this.action>0?traction*this.action-slope:coast
         this.v=clamp(this.v+dt*a,0,70/3.6)
       }
       this.s+=this.v*dt
+      this.checkTask(st.s-prev)
       if(this.v*3.6>this.limit+1)this.penalty+=dt*5
       const cue=Math.min(290,(st.s-route[this.i-1].s)*.65)
       if(prev>cue&&this.left<=cue)this.emit('approach')
       if((Math.abs(this.left)<=5 && this.v<.01)||(this.catching&&this.left<=.02&&this.v<.45))this.stop()
-      else if(this.left< -5){this.v=0;this.action=0;this.phase='missed';this.emit('missed')}
+      else if(this.left< -5){this.v=0;this.action=0;this.phase='missed';this.checkTask(this.s,'missed');this.emit('missed')}
     }else if(this.phase==='opening'){
       this.door=Math.min(1,this.door+dt/1.15)
       if(this.door===1){this.phase='boarding';this.emit('boarding')}
     }else if(this.phase==='boarding'){
       this.dwell=Math.min(1,this.dwell+dt/6)
-      if(this.dwell===1){this.people+=st.on-st.off;this.total+=st.on;this.phase='ready';this.emit('ready')}
+      if(this.dwell===1){this.people+=st.on-st.off;this.total+=st.on;this.phase='ready';this.emit('ready');if(this.closeRequested)this.doors()}
     }else if(this.phase==='closing'){
       this.door=Math.max(0,this.door-dt/1.25)
       if(this.door===0)this.finishStop()

@@ -79,7 +79,8 @@ export async function createWorld(container){
    sky.position.copy(cam.position)
    const opposing=moveTram(g,mode>=2)
    const now=performance.now()
-   movePassengers(g,Math.min(.09,(now-previous)*.001));moveCars(g);previous=now
+   const elapsed=Math.min(.09,(now-previous)*.001)
+   movePassengers(g,elapsed);moveCars(g,elapsed);previous=now
    const boarding=mode>=2&&(g.phase==='opening'||g.phase==='closing'||g.dwell>0&&g.dwell<1)
    if(boarding&&Math.abs(tm-frameTime)>.081||Math.abs(s-lastShadow)>(mode===2?.35:6)||lastView!==mode||opposing<55&&Math.abs(tm-frameTime)>.085){
      lastShadow=s;lastView=mode;frameTime=tm

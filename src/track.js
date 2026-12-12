@@ -1,6 +1,6 @@
 import streets from '../public/streets.json' with {type:'json'}
 import {line,back,stops,returnStops} from './layout.js'
-import {Batch,yaw} from './mesh.js'
+import {Batch,yaw,elevation} from './mesh.js'
 const cream=0xfff6da,iron=0x34434a,steel=0x7d888a,dark=0x282931
 function halt(b,s,board){
  for(let m=-34;m<4;m+=2){
@@ -74,7 +74,7 @@ function support(b,s,reverse){
  const n=reverse?5726-s:s
  const shared=n>=911&&n<4860
  if(reverse&&shared)return
- const bridge=n>1170&&n<1605
+ const bridge=n>1152&&n<1632
  const i=Math.max(0,Math.min(1073,Math.round(n/5)))
  const R=bridge?9.42:shared?streets.traffic[0][i]+2.39:5.1
  const L=bridge?-14.1:shared?-streets.traffic[1][i]-2.52:-4.8
@@ -108,7 +108,7 @@ export function railway(reverse,from,to){
  for(let s=from;s<Math.min(to,end);){
   let step=Math.min(end-s,to-s,Math.abs(yaw(s+4,path)-yaw(s,path))>.035?1:3)
   const z=s+step/2,loose=reverse?s>3760&&s<4810:s>905&&s<1945
-  if(!reverse&&s>=1173&&s<=1602){
+  if(!reverse&&s>=1152&&s<1632){
    b.box(-2.34,-.52,z,24,.88,step,0x988f8a)
    b.floor(-2.34,-.068,z,23.94,step,0xffffff,'road',[0,s/5,4.8,(s+step)/5])
    for(const d of [-1,1]){
@@ -118,7 +118,10 @@ export function railway(reverse,from,to){
     for(let height of [.59,.83,1.17])b.box(edge,height,z,.07,.064,step,steel)
     if(s%9===0)b.floor(-2.34+d*8.37,-.052,z,.13,step,cream)
    }
-   if(s%24===0&&s>1200&&s<1584)for(let d of [-1,1])b.box(-2.34+6*d,-4,z,1.76,7.42,1.53,0x9c948e)
+   if(s%24===0&&s>1170&&s<1623)for(let d of [-1,1]){
+     const h=Math.max(1.2,elevation(z)+.64)
+     b.box(-2.34+6*d,-h/2-.66,z,1.76,h,1.53,0x9c948e)
+   }
   }
   b.floor(0,-.022,z,3.09,step,loose?0xb9babc:0xeee9e6,loose?'ballast':'track',[0,s/4,1,(s+step)/4])
   if(loose)for(let j=.33;j<step;j+=.67)b.floor(0,-.014,s+j,1.92,.22,0x857a74)

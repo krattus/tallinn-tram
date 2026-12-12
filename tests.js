@@ -148,3 +148,95 @@ for(const path of footpaths){
  for(let d of [straight,half,half+straight,lap])check(d-step/2)
 }
 console.log('Checked facing direction and continuous movement on',footpaths.length,'walking loops')
+
+import {gradient,railHeight} from './src/terrain.js'
+import {heightProfile} from './src/map.js'
+import {paths,seatCar} from './src/traffic.js'
+import {Group,Vector3} from 'three'
+// Regressions against 1 m ground and surface rasters, in metres.
+const measured=[21.37,26.62,22.28,17.42,23.89,17.79,6.78,4.28,2.56,3.20,5.52]
+for(const [i,{s}] of route.entries()){
+ assert(Math.abs(railHeight(s)-measured[i])<.09)
+ for(const lang of ['en','et']){
+  const audio=readFileSync('public/pa/'+lang+'-'+i+'.mp3')
+  assert(audio.byteLength>10000&&audio.subarray(0,3).toString()==='ID3')
+ }
+}
+assert(Math.abs(railHeight(1355)-29.15)<.1)
+assert(Math.abs(railHeight(4372,back)-railHeight(1355))<.1)
+assert(gradient(1200)>.034 && gradient(1500)<-.034)
+assert(heightProfile(1355).includes('29.1 m'))
+for(const [path,last] of [[undefined,5368],[back,5343]])for(let s=0;s<=last;s++){
+ assert(Math.abs(gradient(s,path))<.05)
+ assert(Math.abs(railHeight(s+.5,path)-railHeight(s,path))<.026)
+}
+console.log('Checked both elevation profiles, bridge ramps, station heights and bilingual audio files')
+for(const s of [1200,1500]){
+ const g=new Service(()=>{},true,3)
+ Object.assign(g,{s,v:10,phase:'driving'})
+ step(g,0)
+ assert(s===1200?g.v<10:g.v>10)
+}
+for(const kmh of [5,15,30,50,70]){
+ const g=new Service(()=>{},true,3)
+ Object.assign(g,{phase:'driving',v:kmh/3.6})
+ g.s=g.station.s-g.stopping-5
+ for(let i=0;i<3600&&g.phase==='driving';i++)step(g,5)
+ assert(g.phase==='stopped'&&Math.abs(g.offset)<.1,'Automatic stop at '+kmh)
+}
+for(const cancel of [false,true]){
+ const g=new Service()
+ g.doors()
+ while(g.phase==='opening')step(g,5)
+ g.doors()
+ if(cancel)g.doors()
+ while(g.phase==='boarding'){
+  assert.equal(g.v,0);assert.equal(g.door,1)
+  step(g,5)
+ }
+ assert.equal(g.phase,cancel?'ready':'closing')
+ assert.equal(g.people,route[0].on)
+}
+console.log('Checked grade effects, assisted stops up to 70 km/h and deferred door closing')
+const testCar=new Group()
+for(const path of paths){
+ let prev
+ for(let m=3;m<path.length-3;m+=.5){
+  seatCar(testCar,path,m)
+  const p=testCar.position
+  assert(testCar.scale.equals(new Vector3(1,1,1)))
+  if(prev)assert(Math.abs(p.distanceTo(prev)-.5)<.01)
+  for(const k of [-1,1])for(const side of [-1,1]){
+   const wheel=testCar.localToWorld(new Vector3(.82*side,0,1.41*k))
+   const road=path.center(path.station(m+k*1.41),-.82*side*path.dir)
+   assert(Math.abs(wheel.y-road.y)<.08)
+  }
+  prev=p.clone()
+ }
+}
+console.log('Checked vehicle scale, motion and wheel contact at half-metre intervals')
+
+import {assignments,taskFor} from './src/tasks.js'
+assert.equal(assignments.flat().length,20)
+for(let i=1;i<route.length;i++)for(const choice of [0,1]){
+ const g=new Service(()=>{},true,i-1,true)
+ g.i=i;g.phase='driving'
+ g.task=taskFor(g,choice)
+ const [kind,mark,a,b]=assignments[i-1][choice]
+ const prev=g.s
+ assert(g.task.prompt().length>5)
+ if(kind==='bell'){
+   g.s=mark-18;g.horn();g.horn()
+ }else if(kind==='roll'){
+   g.v=(a+b)/7.2;g.s=mark;g.checkTask(prev)
+ }else if(kind==='start'){
+   g.s+=mark;g.action=.2;g.checkTask(prev)
+ }else if(kind==='coast'){
+   g.s=(b??prev)+mark;g.v=9;g.checkTask(prev)
+ }else{
+   g.s=g.station.s;g.time=g.station.arr;g.stop()
+ }
+ assert.equal(g.taskResults.length,1)
+ assert(g.taskResults[0].won&&g.score>=100)
+}
+console.log('Checked all 20 optional challenges')

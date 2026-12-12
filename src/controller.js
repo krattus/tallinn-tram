@@ -1,3 +1,4 @@
+import {gradient} from './terrain.js'
 import {clamp} from './service.js'
 
 // Negative notches are service brakes. Travel is downwards toward the driver.
@@ -15,7 +16,13 @@ export function notchAt(y){
 export function automaticNotch(g){
  if(g.left<=g.stopping+4)return fullBrake
  // Hysteresis keeps the handle from chattering around the speed limit.
- const spare=g.limit-g.v*3.6
+ const targetTime=g.station.arr-g.time
+ const desired=3.6*g.left/Math.max(1,targetTime-g.v*.43-1.2-Math.max(0,g.limit/3.6-g.v)*.5)
+ const target=clamp(desired,g.limit<=20?g.limit:g.limit-3,g.limit)
+ const spare=target-g.v*3.6
+ const slope=9.81*gradient(g.s)
+ if(spare<-.55)return -2
+ if(spare<.8&&slope<-.04)return -Math.ceil((-slope-.02)*8/1.24)
  if(spare<.65)return 0
  if(spare>4)return fullPower
  return g.action>0||spare>1.6?1:0

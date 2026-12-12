@@ -1,7 +1,8 @@
 import {kadriorg} from './kadriorg.js'
 import {windows} from './windows.js'
 import {shops,tondi} from './shops.js'
-import {vehicle} from './actors.js'
+import {paths} from './traffic.js'
+export {traffic} from './traffic.js'
 import {groundAt} from './terrain.js'
 import {covered} from './buildings.js'
 import * as T from 'three'
@@ -161,36 +162,6 @@ function tree(b,[s,x,z,r],random){
  }
  b.floor(x,-.047,z,r*3,r*3,white,'shadow')
 }
-// Lane offsets follow the mapped one-way carriageways beside the tram.
-function lane(s,dir){
- const path=data.traffic[dir<0?1:0],p=s/5,i=Math.floor(p)
- return dir*(path[i]+(path[i+1]-path[i])*(p-i))
-}
-export function traffic(scene){
- const r=rand(725),cars=[]
- for(const [s,x,n,angle] of data.cars){
-  if(s>1180&&s<1610||s>2850&&s<3050||data.crossings.some(c=>Math.abs(c-s)<8))continue
-  const car=vehicle(Math.floor(5*r()))
-  car.position.set(x,groundAt(x,n)-.075,-n);car.rotation.y=Math.PI-angle
-  cars.push({s,car});scene.add(car)
- }
- for(const dir of [-1,1])for(let i=0;i<53;i++){
-  const car=vehicle(i%17===1?5:Math.floor(5*r()))
-  cars.push({car,dir,phase:(i+r()*.69)*4590/53})
-  scene.add(car)
- }
- return g=>{
-  for(const {car,dir,phase,s:at} of cars){
-   if(!dir){car.visible=Math.abs(g.s-at)<205;continue}
-   const s=255+((phase+8.96*g.time*dir)%4590+4590)%4590
-   car.visible=Math.abs(g.s-s)<239
-   if(!car.visible)continue
-   car.position.copy(v3(lane(s,dir),-.061,s))
-   car.lookAt(v3(lane(s+dir,dir),-.061,s+dir))
-   car.scale.setScalar(Math.min(1,(s-255)/19,(4845-s)/19))
-  }
- }
-}
 const size=180
 function district(idx){
  const a=idx*size,z=a+size,near=([s])=>s>=a&&s<z
@@ -217,11 +188,15 @@ function district(idx){
  }
  for(const s of data.crossings)if(near([s]))zebra(local,s)
  for(const s of [200,768,1980,2268,2608,2914,2950,3390,3564,3781,3930,4128,4456,4813,5147])if(near([s]))signal(local,s)
- for(let s=Math.max(255,a);s<Math.min(4845,z);s+=3){
-  for(let dir of [1,-1]){
-   const x=lane(s,dir),u=lane(s+3,dir)
-   const at=(x,s,d)=>[x+d,-.066,s]
-   local.quad(at(x,s,-1.68),at(x,s,1.68),at(u,s+3,1.68),at(u,s+3,-1.68),white,'road',[0,s/5,.672,(s+3)/5])
+ // Sample the same carriageway as the tyres, including the bridge ramps.
+ for(const path of paths){
+  const at=(s,d)=>{
+   const p=path.center(s,d)
+   return [p.x,p.y-groundAt(p.x,-p.z),-p.z]
+  }
+  for(let s=Math.max(path.start,a);s<Math.min(path.end,z);s+=2){
+   const t=Math.min(s+2,z,path.end)
+   b.quad(at(s,-1.68),at(s,1.68),at(t,1.68),at(t,-1.68),white,'road',[0,s/5,.672,t/5])
   }
  }
  const group=b.finish()

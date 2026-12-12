@@ -1,6 +1,6 @@
 import {route} from './service.js'
 export class AudioCab{
- constructor(){this.mute=false;this.last=-99;this.speech=true}
+ constructor(){this.mute=false;this.last=-99;this.speech='et';this.clips=new Map();this.playing=[];this.epoch=0;this.enabled=true}
  start(){
    if(this.ac){this.ac.resume();return}
    const A=window.AudioContext||window.webkitAudioContext
@@ -11,7 +11,7 @@ export class AudioCab{
    for(let i=0;i<raw.length;i++)raw[i]=Math.random()*2-1
    this.noise=buf
    this.rail=this.source('noise',290);this.motor=this.source('triangle',90);this.wind=this.source('noise',1500);this.engine=this.source('sine',170)
-   window.speechSynthesis?.getVoices()
+
  }
  source(type,hz){
    let ac=this.ac,o=type==='noise'?ac.createBufferSource():ac.createOscillator(),amp=ac.createGain(),f=ac.createBiquadFilter()
@@ -42,17 +42,52 @@ export class AudioCab{
    this.tone(closing?1047:880,.5,.18);this.tone(closing?784:1175,.6,.17,.25)
    this.tone(1350,.94,.13,.26,'noise',.26);this.tone(127,.24,.18,1.04,'triangle')
  }
- speak(g){
-   const ss=window.speechSynthesis
-   if(!ss||!this.speech||this.mute)return
-   const voice=ss.getVoices().find(v=>v.lang.startsWith('et')&&v.localService)
-   if(!voice)return
-   ss.cancel()
-   let u=new SpeechSynthesisUtterance('Järgmine peatus. '+g.station.name+(g.i===route.length-1?'. Lõpp-peatus.':''))
-   u.lang='et-EE';u.voice=voice;u.rate=.94;u.volume=.58;ss.speak(u)
+ loadClip(lang,i){
+   const path='pa/'+lang+'-'+i+'.mp3'
+   if(!this.clips.has(path)){
+     const clip=fetch(path).then(r=>{
+       if(!r.ok)throw Error('Announcement unavailable')
+       return r.arrayBuffer()
+     }).then(raw=>this.ac.decodeAudioData(raw)).catch(()=>{this.clips.delete(path);return null})
+     this.clips.set(path,clip)
+   }
+   return this.clips.get(path)
+ }
+ languages(){
+   return this.speech==='both'?['et','en']:this.speech==='off'?[]:[this.speech]
+ }
+ prime(i){
+   if(!this.ac||this.mute||i>=route.length)return
+   for(const lang of this.languages())this.loadClip(lang,i)
+ }
+ stopSpeech(){
+   this.epoch++
+   for(const node of this.playing)node.stop()
+   this.playing=[]
+ }
+ async speak(g,preview=false){
+   this.stopSpeech()
+   if(!this.ac||this.mute||this.speech==='off'||!preview&&!this.enabled)return
+   const epoch=this.epoch
+   const clips=await Promise.all(this.languages().map(lang=>this.loadClip(lang,g.i)))
+   if(this.epoch!==epoch||this.mute)return
+   const ac=this.ac
+   let when=ac.currentTime+.04
+   for(const buffer of clips){
+     if(!buffer)continue
+     const node=ac.createBufferSource(),gain=ac.createGain()
+     node.buffer=buffer
+     gain.gain.value=preview?.65:1.24
+     node.connect(gain);gain.connect(preview?ac.destination:this.volume)
+     this.playing.push(node)
+     node.onended=()=>{this.playing=this.playing.filter(n=>n!==node)}
+     node.start(when)
+     when+=buffer.duration+.32
+   }
  }
  set(enabled){
-   if(!enabled||this.mute)window.speechSynthesis?.cancel()
+   this.enabled=enabled
+   if(!enabled||this.mute)this.stopSpeech()
    if(this.ac)this.volume.gain.setTargetAtTime(enabled&&!this.mute?.62:0,this.ac.currentTime,.03)
  }
  drive(g,other){

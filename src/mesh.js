@@ -1,4 +1,4 @@
-import {groundAt} from './terrain.js'
+import {groundAt,railHeight} from './terrain.js'
 import * as T from 'three'
 
 export function rand(seed){
@@ -17,14 +17,19 @@ export function yaw(s,path=line){
  return -Math.atan2(b[0]-a[0],b[1]-a[1])
 }
 export function elevation(s,path=line){
- const d=path===line?s:5727-s
- const t=Math.max(0,Math.min(1,(d-1175)/175,(1603-d)/175))
- return 7.2*t*t*(3-2*t)
+ const [e,n]=point(s,path)
+ return railHeight(s,path)-groundAt(e,n)
 }
 export function xyz(x,y,s,path=line){
  const [e,n]=point(s,path),r=yaw(s,path)
  const E=e+x*Math.cos(r),N=n+x*Math.sin(r)
- return [E,y+elevation(s,path)+groundAt(E,N),N]
+ // Keep the deck level across both carriageways. Elsewhere blend out to
+ // street height beyond the track, avoiding a seam along the platform.
+ const d=path===line?s:5727-s
+ const deck=T.MathUtils.smoothstep(d,1120,1152)*(1-T.MathUtils.smoothstep(d,1630,1667))
+ const w=T.MathUtils.smoothstep(Math.abs(x),1.6,6.4)*(1-deck)
+ const h=railHeight(s,path)
+ return [E,y+h+(w?w*(groundAt(E,N)-h):0),N]
 }
 export function v3(x,y,s,path=line){
  const [e,h,n]=xyz(x,y,s,path)
