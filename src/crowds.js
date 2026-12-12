@@ -1,4 +1,5 @@
-import {position,rand,point} from './mesh.js'
+import {boardAt,alightAt,sectionOf,throughDoor,doorway,queueAt} from './boarding.js'
+import {position,rand,point,v3,yaw} from './mesh.js'
 import {back,returnStops} from './layout.js'
 import {groundAt} from './terrain.js'
 import {human} from './actors.js'
@@ -32,7 +33,6 @@ export function walkAt(path,distance){
  return {x:x+ux*along+un*across,n:n+un*along-ux*across,
          yaw:yaw+(backward?Math.PI:0)+turn}
 }
-export const doorway=i=>(i%2?-7.69:-3.03)-Math.floor(i%6/2)*10.34
 // Distances measured from the door sill. Two tangent quarter-circles lead
 // into the clear lane in front of the shelter and around the end railing.
 export function platformWalk(i,offset,metres){
@@ -52,7 +52,11 @@ export function platformWalk(i,offset,metres){
  }
  return {x:lane+r+remaining-turn,z:corner,heading:Math.PI/2}
 }
-export function crowds(scene){
+function face(body,target,amount){
+ const diff=target-body.rotation.y
+ body.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*amount
+}
+export function crowds(scene,sections){
  const r=rand(69),create=i=>{
   const body=human((i*7+3)%15,r())
   scene.add(body)
@@ -76,20 +80,30 @@ export function crowds(scene){
   late.visible=!!angry||!!waiting||!!(st.on&&g.left<120&&g.left>=-5&&p<1)
   if(late.visible){
    const t=angry?g.time-angry.time:0
+   const first=waiting?.st.s??st.s
+   const z=angry?.s??stop
+   const spot=queueAt(first,z,0,2.47,1.69,g.time-g.arrival)
    const progress=angry?crossing(angry.dwell,0,false,angry.exiting):p
-   const retreat=smooth(clamp(t/.44,0,1))
-   const x=2.47-1.89*progress
-   const z=angry?angry.s:stop
-   const first=angry?angry.s:st.s
-   const depth=first-1.34+(z-first-1.69)*progress
-   position(late,x+((angry?.exiting?3.76:2.89)-x)*retreat,.262+.131*clamp((1.56-x)*3,0,1)*(1-retreat),depth+(z-1.85-depth)*retreat)
-   late.rotation.y+=-2.38-.67*retreat+.13*Math.sin(t*8)
-   if(waiting&&!angry){
-    position(late,waiting.exiting?3.76:2.89,.262,waiting.st.s-1.85)
-    late.rotation.y-=3.05
+   const retreat=waiting?1:smooth(clamp((t-.22)/.4,0,1))
+   const boarding=throughDoor(progress,g.door)*(1-smooth(clamp(t/.22,0,1)))
+   const move=Math.min(1,boarding*9)
+   late.position.copy(spot.point)
+   late.rotation.y=yaw(spot.s)-2.38
+   face(late,yaw(spot.s)+(spot.distance>0?Math.PI:0),spot.walk)
+   let travel=0
+   if(boarding>0&&!waiting){
+    const path=boardAt(sections[0],0,late.position,boarding)
+    late.position.copy(path.point)
+    face(late,path.heading,smooth(move))
+    travel=path.travel
+   }
+   if(retreat){
+    const end=waiting?.st.s??z
+    late.position.lerp(v3((angry?.exiting||waiting?.exiting)?3.76:2.89,.262,end-1.85),retreat)
+    face(late,yaw(end-1.85)-3.05+.13*Math.sin(t*8),retreat)
    }
    late.children[0].castShadow=true
-   late.userData.pose(clock,progress*14,Math.min(1,progress*6)*(1-retreat),Math.abs(z-g.s),-.21,Math.min(1,t*6))
+   late.userData.pose(clock,(Math.abs(spot.distance)+travel)*5.55,Math.max(spot.walk,move),Math.abs(z-g.s),-.21,angry?retreat:0)
   }
   const ex=g.exchange
   // Each exiting person keeps the same body and gait after departure.
@@ -98,20 +112,24 @@ export function crowds(scene){
    const old=g.walkers[i]
    const clear=old&&Math.abs(old.station-g.s)<75
    const progress=i<ex.exiting?crossing(g.dwell,i,true,ex.exiting):0
-   const p=g.phase==='closing'?progress*smooth(clamp((g.door-.48)/.52,0,1)):progress
+   const p=throughDoor(progress,g.door)
    body.visible=!!clear||p>0
    if(!body.visible)return
-   let x=.49+1.2*p,s=stop+doorway(i),heading=Math.PI/2,travel=1.2*p
+   let s=stop+doorway(i),travel=1.2*p
    if(clear){
     const metres=(g.time-old.time)*(1.34+.08*turn)
     const path=platformWalk(i,old.s-old.station,metres)
-    x=path.x;s=old.station+path.z;heading=path.heading;travel=1.2+metres
+    const x=path.x
+    s=old.station+path.z;travel=1.2+metres
     if(x>8){body.visible=false;return}
+    position(body,x,.262-.33*smooth(clamp((x-4.48)/.6,0,1)),s)
+    body.rotation.y+=path.heading
+   }else{
+    const path=alightAt(sections[sectionOf(i)],i,v3(1.69,.262,s),p)
+    body.position.copy(path.point)
+    body.rotation.y=path.heading
    }
-   const step=clamp((1.56-x)*3,0,1)
-   position(body,x,.262+.131*step-.33*smooth(clamp((x-4.48)/.6,0,1)),s)
    body.children[0].castShadow=Math.abs(g.s-s)<26
-   body.rotation.y+=heading
    body.userData.pose(clock,phase+travel*5.55,1,Math.abs(g.s-s),.12*turn)
   })
   for(let {body,i:seat,phase,turn} of passengers){
@@ -120,9 +138,9 @@ export function crowds(scene){
     body.visible=i>0&&i<waiting.st.on&&crossing(waiting.dwell,i,false,waiting.exiting)<1
     if(body.visible){
      const row=Math.floor(i/6)
-     const s=waiting.st.s+doorway(i)+(row%2?-.91:1.02)+turn*.28
-     position(body,2.04+Math.floor(row/2)*.39+Math.sin(phase)*.105,.262,s)
-     body.rotation.y+=-1.52+turn*.58
+     const {point,s}=queueAt(waiting.st.s,waiting.s,i,2.04+Math.floor(row/2)*.39+Math.sin(phase)*.105,(row%2?-.91:1.02)+turn*.28,2)
+     body.position.copy(point)
+     body.rotation.y=yaw(s)-1.52+turn*.58
      body.userData.pose(clock,phase,0,Math.abs(g.s-s),turn*.65)
     }
     continue
@@ -133,20 +151,22 @@ export function crowds(scene){
    const row=Math.floor(i/6),door=doorway(i)
    const queue=(row%2?-.91:1.02)+turn*.28
    const wait=2.04+Math.floor(row/2)*.39+Math.sin(phase)*.105
-   const origin=st.s+door+queue
+   const spot=queueAt(st.s,stop,i,wait,queue,g.time-g.arrival)
    const progress=crossing(g.dwell,i,false,ex.exiting)
-   const p=g.phase==='closing'&&progress<1?progress*smooth(clamp((g.door-.55)/.45,0,1)):progress
-   if(p===1){body.visible=false;continue}
-   const x=wait+(.54-wait)*p
-   const s=origin+(stop+door-origin)*Math.min(1,p*1.45)
-   const step=clamp((1.56-x)*3,0,1)
-   position(body,x,.262+.131*step,s)
-   const move=Math.min(1,p*8)
-   const look=Math.atan2(.54-wait,(1-smooth(clamp((p-.48)/.26,0,1)))*(origin-stop-door)*1.45)
-   const angle=i===12?-1.68+turn*.44:row%2?-2.3+turn*1.78:-.79+turn*2.16
-   body.rotation.y+=angle+(look-angle)*smooth(move)
-   const travel=Math.hypot(.54-wait,origin-stop-door)
-   body.userData.pose(clock,phase+travel*p*5.55,move,Math.abs(g.left-door),turn*.68*(1-move))
+   if(progress===1){body.visible=false;continue}
+   const p=throughDoor(progress,g.door)
+   const move=Math.min(1,p*9)
+   body.position.copy(spot.point)
+   body.rotation.y=yaw(spot.s)+(i===12?-1.68+turn*.44:row%2?-2.3+turn*1.78:-.79+turn*2.16)
+   face(body,yaw(spot.s)+(spot.distance>0?Math.PI:0),spot.walk)
+   let travel=0
+   if(p>0){
+    const path=boardAt(sections[sectionOf(i)],i,body.position,p)
+    body.position.copy(path.point)
+    face(body,path.heading,smooth(move))
+    travel=path.travel
+   }
+   body.userData.pose(clock,phase+(Math.abs(spot.distance)+travel)*5.55,Math.max(spot.walk,move),Math.abs(g.left-door),turn*.68*(1-move))
   }
   const [x,n]=point(g.s)
   const near=stops.find(p=>Math.hypot(p.x-x,p.n-n)<146)

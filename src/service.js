@@ -33,7 +33,10 @@ export const brake=1.24
 // Passenger zero is the straggler hurrying for the front door.
 // Counts, the door incident and the actual platform animation use the same clock.
 export function crossing(dwell,i,off,exiting){
- const begin=off?Math.floor(i/6)*.101:i===0?.637:(exiting?.313:.01)+Math.floor(i/6)*.105
+ // Reserve the final slot of door one for the runner, even with four
+ // rows of passengers. The next person there goes first.
+ const row=Math.floor(i/6)
+ const begin=off?row*.101:i===0?.637:(exiting?.313:.01)+(i%6===0?row-1:row)*.105
  return clamp((dwell-begin)/(off?.147:.343),0,1)
 }
 function exchange(st,people){
@@ -115,7 +118,7 @@ export class Service {
     const st=this.station,last=this.i===route.length-1
     const d=last?0:this.time-st.dep,ex=this.exchange
     const unserved=st.on-ex.on+ex.exiting-ex.off
-    this.stranded=ex.on<st.on?{st,i:this.i,dwell:this.dwell,exiting:ex.exiting}:null
+    this.stranded=ex.on<st.on?{st,s:skipped?st.s:this.s,i:this.i,dwell:this.dwell,exiting:ex.exiting}:null
     const score=skipped?0:Math.max(0,500-Math.round(Math.abs(this.offset)*20)-Math.round(Math.max(0,Math.abs(this.delay)-3)*6+Math.max(0,Math.abs(d)-2)*9))
     const earned=Math.round(score*(ex.on+ex.off)/Math.max(1,st.on+ex.exiting))
     this.results.push({score:earned,arr:this.delay,dep:d,error:this.offset,corrected:this.corrected,skipped})

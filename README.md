@@ -33,3 +33,9 @@ The 15 lights share a simulated timetable between the controller, renderer and s
 ## Local voice test on macOS
 
 Run `node tools/elevenlabs.mjs --test` to preview a short Estonian shout and a door effect. It uses ElevenLabs credits, reads the tallinn-tram-elevenlabs item from the current user's Keychain, and stores the two MP3 files in the ignored audio-preview directory. A completed sample is skipped on repeat runs. The game does not need an API key or call ElevenLabs. Review the clips before including them in a release.
+
+## Passenger paths and reactions
+
+All six doors use the carriage mesh coordinates in `src/boarding.js`. Queues shift to match the stopping position. Each passenger turns on the platform before crossing the door sill. The path tests use the actual articulated tram transforms at half-metre stopping offsets.
+
+The 14 speed and derailment clips include speech and a mix of three crowd performances rendered with ElevenLabs. They are bundled, so playing the game uses no API credits. To regenerate these assets locally, `node tools/elevenlabs.mjs --screams` requests the missing recordings using ElevenLabs credits. Run `node tools/mix-screams.mjs` with FFmpeg available to mix the recordings into the game.

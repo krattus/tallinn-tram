@@ -91,7 +91,7 @@ export async function createWorld(container){
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  const lights=trafficLights(scene),sparks=skid(scene)
- const moveTram=trams(scene),movePassengers=crowds(scene),stream=neighbourhoods(scene),moveCars=traffic(scene)
+ const moveTram=trams(scene),movePassengers=crowds(scene,moveTram.sections),stream=neighbourhoods(scene),moveCars=traffic(scene)
  const resize=()=>{
    const w=innerWidth,h=innerHeight
    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.65,Math.sqrt(2280000/w/h)))

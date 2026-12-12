@@ -3,8 +3,7 @@ import {rider} from './actors.js'
 import {line,back} from './layout.js'
 
 const black=0x101c29,red=0xe32930,white=0xffffff,steel=0x808d99
-const doors=[-3.03,-7.69]
-const unit=10.34
+import {unit,doors} from './boarding.js'
 // Three articulated low-floor modules, with one-sided plug doors.
 function car(section,reverse){
  const b=new Batch(),panels=[new Batch(),new Batch()]
@@ -28,7 +27,8 @@ function car(section,reverse){
   b.box(X(1.116),2.671,mid,.066,.32,len,white,1.4)
   b.box(X(1.077),2.842,mid,.151,.053,len,0x555e62)
   for(let j=0;j<Math.floor(len/.28);j++)b.box(X(1.12),3.061,nose-.21-.28*j,.022,.116,.152,j%6?0x8b929c:red)
-  const walls=side===1?[[nose,-2.31],[-3.75,-6.97],[-8.41,tail]]:[[nose,tail]]
+  const [first,last]=doors
+  const walls=side===1?[[nose,first+.72],[first-.72,last+.72],[last-.72,tail]]:[[nose,tail]]
   for(let [a,c] of walls){
    let z=(a+c)/2,l=a-c
    b.box(X(1.087),.66,z,.12,.846,l,0xfffcf1,1.4)
@@ -163,7 +163,7 @@ export function trams(scene){
    scene.add(obj.g)
    return obj
  }))
- return (game,outside)=>{
+ const move=(game,outside)=>{
   // The return service follows the mapped opposite rails, including the terminal loops.
   const other=(game.time*8.4+4930)%1440
   const where=5726-game.s
@@ -173,7 +173,7 @@ export function trams(scene){
    for(const [i,{g,leaves,riders}] of cars.entries()){
      const s=(j?where+distance:game.s)-i*unit
      g.visible=j?where+distance>32&&where+distance<back.length/2-111&&Math.abs(distance)<405:outside
-     if(!g.visible)continue
+     if(j&&!g.visible)continue
      const crash=!j&&game.crash
      const t=crash?game.time-crash.time:0
      // Slide along the tangent, then swing the trailing sections around each joint.
@@ -185,6 +185,7 @@ export function trams(scene){
      g.position.copy(a);g.lookAt(b)
      if(crash)g.rotateZ(crash.side*progress*(.32-.096*i+.29*Math.sin(9*t)*Math.exp(-t*1.6)))
      g.scale.z=a.distanceTo(b)/unit
+     if(!g.visible)continue
      riders.forEach((person,k)=>{person.visible=j===1||game.people>(k*3+i)*3})
      leaves.forEach((leaf,k)=>{
       leaf.position.z=(j?0:game.door)*(k?-.677:.677)
@@ -194,4 +195,6 @@ export function trams(scene){
   }
   return Math.abs(distance)
  }
+ move.sections=fleet[0].map(car=>car.g)
+ return move
 }

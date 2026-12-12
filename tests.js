@@ -334,3 +334,47 @@ panic.tick(1/90,0,1,true)
 assert.equal(panic.catching,false)
 assert.equal(panic.action,-1)
 assert(readFileSync('public/heckle/shut.mp3').length>5000)
+
+// Check the actual transforms of all three articulated sections, including
+// the most extreme stopping errors and the front-door straggler.
+import {alightAt,boardAt,doorway,doors,sectionOf,queueAt,throughDoor} from './src/boarding.js'
+import {v3} from './src/mesh.js'
+import {crossing} from './src/service.js'
+const boardingTram=trams(new Scene())
+let pathsChecked=0
+for(const station of route){
+ for(let offset=-5;offset<=5;offset+=.5){
+  const s=station.s+offset
+  boardingTram({s,time:0,door:1,people:30},true)
+  for(let i=0;i<24;i++){
+   const car=boardingTram.sections[sectionOf(i)]
+   const row=Math.floor(i/6)
+   const queue=queueAt(station.s,s,i,i===0?2.47:1.93+Math.floor(row/2)*.39,i===0?1.69:row%2?-1.06:1.17,1.15)
+   const center=-doors[i%2]
+   const end=v3(1.69,.262,s+doorway(i))
+   let last,entered=false
+   for(let j=0;j<=80;j++){
+    const pose=boardAt(car,i,queue.point,j/80)
+    const local=car.worldToLocal(pose.point.clone())
+    if(!j)assert(pose.point.distanceTo(queue.point)<1e-5&&local.x>1.66)
+    if(local.x<1.61){
+     assert(Math.abs(local.z-center)<1e-5,'Missed door '+i+' at '+station.name)
+     assert(Math.sin(pose.heading)*car.matrixWorld.elements[0]+Math.cos(pose.heading)*car.matrixWorld.elements[2]<-.999)
+     entered=true
+    }
+    if(last)assert(pose.point.distanceTo(last)<.08)
+    last=pose.point
+    const out=alightAt(car,i,end,j/80)
+    const foot=car.worldToLocal(out.point.clone())
+    if(foot.x<1.5)assert(Math.abs(foot.z-center)<1e-5)
+    if(j===80)assert(out.point.distanceTo(end)<1e-6&&local.x<.5)
+   }
+   assert(entered)
+   pathsChecked++
+  }
+ }
+}
+for(const open of [0,.1,.48,.7,.74])assert.equal(throughDoor(.94,open),0)
+assert.equal(throughDoor(.79,1),.79)
+assert(crossing(.66,18,false,18)>crossing(.66,0,false,18)+.25)
+console.log('Checked',pathsChecked,'boarding and exit paths at 11 stops with offsets from −5 to +5 metres')

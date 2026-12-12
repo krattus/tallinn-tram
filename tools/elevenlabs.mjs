@@ -1,11 +1,11 @@
 // Private, local-only audio preview. Neither this file nor its output goes
-// into dist. Only request the two examples if explicitly invoked with --test.
+// into dist. Only request samples with an explicit generation flag.
 import {spawnSync} from 'node:child_process'
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import reactions from '../src/reactions.json' with {type:'json'}
 
-const samples=[
+const test=[
  {name:'et-door-0',endpoint:'text-to-speech/JBFqnCBsd6RMkjVDRZzb',body:{
    text:'[shouting] '+reactions.door[0][0],model_id:'eleven_v3',language_code:'et'
  }},
@@ -13,9 +13,29 @@ const samples=[
    text:'Abrupt metallic double clunk of a modern tram door closing, short pneumatic hiss. Close up, no speech.',duration_seconds:1.25
  }}
 ]
+// Three independent, wordless crowd performances and short foreground lines.
+// The text and the order of the clips always match the passenger subtitles.
+const screams=[
+ 'A few adult tram passengers gasp and scream in sudden alarm. A startled male yell and higher pitched female shriek overlapping, then trailing off. Dry close interior, no words, no music, no sound effects.',
+ 'A sudden wave of frightened adult passengers screaming together as a tram takes a sharp turn. Comical rising wails, different voices, close and natural. Just the voices, no words, no vehicle sounds.',
+ 'An explosive collective scream of panic from a tram full of adult men and women, overlapping strained yells that die away. Natural enclosed acoustics, no words, no impacts or music.'
+].map((text,i)=>({name:'crowd-'+i,endpoint:'sound-generation',body:{text,duration_seconds:[1.45,1.85,2.2][i]}}))
+const voices=['JBFqnCBsd6RMkjVDRZzb','EXAVITQu4vr4xnSDxMaL','TX3LPaxmHKxFdv7VOQHJ','cgSgspJ2msm6clMCkdW9']
+for(const [j,lang] of ['et','en'].entries()){
+ for(const kind of ['speed','crash']){
+  reactions[kind].forEach((pair,i)=>{
+   const direction=kind==='crash'&&i===1?'[shouts in disbelief]':i%2?'[panicked] [shouting]':'[terrified] [shouts]'
+   const voice=voices[(i+(kind==='crash'?3:0))%voices.length]
+   screams.push({name:lang+'-'+kind+'-'+i,endpoint:'text-to-speech/'+voice,body:{
+    text:direction+' '+pair[j],model_id:'eleven_v3',language_code:lang
+   }})
+  })
+ }
+}
+const samples=process.argv[2]==='--screams'?screams:process.argv[2]==='--test'?test:null
 const folder=new URL('../audio-preview/',import.meta.url)
-if(process.argv[2]!=='--test'){
- console.log('Use --test to render one short Estonian shout and one tram door sound. This uses ElevenLabs credits. Existing clips will be skipped.')
+if(!samples){
+ console.log('Use --test to render one short Estonian shout and one tram door sound. Use --screams for three crowd screams and fourteen spoken reactions. This uses ElevenLabs credits. Existing clips will be skipped.')
  process.exit(0)
 }
 mkdirSync(folder,{recursive:true,mode:0o700})
@@ -39,7 +59,7 @@ for(const sample of samples){
     const known=['invalid_api_key','missing_permissions','quota_exceeded','voice_not_found','invalid_request','invalid_model_id','rate_limit_exceeded']
     console.error(sample.name,'HTTP',response.status,known.includes(status)?status:'Audio request failed')
     process.exitCode=1
-    if(response.status===401)break
+    if(response.status===401||response.status===429||response.status>=500)break
     continue
   }
   if(!response.headers.get('content-type')?.startsWith('audio/'))throw Error('No audio')
