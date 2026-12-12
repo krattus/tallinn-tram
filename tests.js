@@ -51,18 +51,51 @@ let manual=new Service(()=>{},false)
 manual.doors()
 for(let i=0;i<900;i++){if(manual.phase==='ready')manual.doors();step(manual,0)}
 assert.equal(manual.phase,'driving')
-manual.doors()
-assert.equal(manual.door,0)
 while(manual.v<4.6)step(manual,5)
+manual.doors()
+for(let i=0;i<130;i++)step(manual,0)
+assert.equal(manual.door,1)
+assert.equal(manual.phase,'driving')
+assert.equal(manual.extra,-40)
+manual.doors()
 let oldV=manual.v
 step(manual,-8);assert(manual.v<oldV)
-while(manual.phase==='driving')step(manual,5)
+manual.s=279;manual.v=1
+step(manual,0)
 assert.equal(manual.phase,'missed')
-manual.doors()
+manual.recover()
 assert.equal(manual.phase,'stopped')
 assert.equal(manual.s,273)
 assert(manual.corrected)
-console.log('Passed the start, interlock, announcement, braking, timing, stamp and overrun checks')
+const events=[]
+const wild=new Service((e,k)=>events.push([e,k]))
+for(let t=0;t<4000&&!wild.crash;t++)step(wild,5)
+assert.equal(wild.phase,'derailed')
+assert(wild.s>200&&wild.s<250)
+assert.equal(wild.incidents.reds,1)
+assert.equal(wild.incidents.skipped,1)
+assert.equal(wild.incidents.derailed,1)
+assert(wild.score<=-850)
+for(const kind of ['speed','red','crash'])assert(events.some(([e,k])=>e==='passenger'&&k.kind===kind))
+const offRail=new Scene()
+const moveWreck=trams(offRail)
+const frozen=wild.score
+wild.doors()
+for(let j=0;j<180;j++)step(wild,5)
+assert.equal(wild.score,frozen);assert.equal(wild.door,1)
+moveWreck(wild,true)
+const slipped=offRail.children[0].position.clone()
+wild.recover();moveWreck(wild,true)
+assert(offRail.children[0].position.distanceTo(slipped)>3)
+assert.equal(wild.phase,'driving');assert.equal(wild.v,0)
+assert.equal(wild.score,frozen)
+const patient=new Service()
+Object.assign(patient,{phase:'driving',i:1,s:196,time:34})
+assert.equal(patient.light.color,'red')
+for(let j=0;j<1200&&patient.s<=200;j++)step(patient)
+assert(patient.s>200);assert.equal(patient.score,50)
+assert.equal(patient.incidents.reds,0)
+console.log('Checked unrestricted doors, overrun recovery, red lights, speeding, derailment and recovery')
 const scene=new Scene(),stream=neighbourhoods(scene),cars=traffic(scene),tram=trams(scene)
 const checked=new WeakSet()
 let count=0
@@ -184,20 +217,50 @@ for(const kmh of [5,15,30,50,70]){
  for(let i=0;i<3600&&g.phase==='driving';i++)step(g,5)
  assert(g.phase==='stopped'&&Math.abs(g.offset)<.1,'Automatic stop at '+kmh)
 }
-for(const cancel of [false,true]){
- const g=new Service()
- g.doors()
- while(g.phase==='opening')step(g,5)
- g.doors()
- if(cancel)g.doors()
- while(g.phase==='boarding'){
-  assert.equal(g.v,0);assert.equal(g.door,1)
-  step(g,5)
+import reactions from './src/reactions.json' with {type:'json'}
+for(const [kind,lines] of Object.entries(reactions))for(let i=0;i<lines.length;i++){
+ for(const lang of ['et','en']){
+  const mp3=readFileSync('public/heckle/'+lang+'-'+kind+'-'+i+'.mp3')
+  assert(mp3.length>3000&&mp3.subarray(0,3).toString()==='ID3')
  }
- assert.equal(g.phase,cancel?'ready':'closing')
- assert.equal(g.people,route[0].on)
 }
-console.log('Checked grade effects, assisted stops up to 70 km/h and deferred door closing')
+for(const reopen of [false,true]){
+ const shouts=[],g=new Service((e,k)=>{if(e==='passenger')shouts.push(k.kind)})
+ g.doors()
+ for(let i=0;i<35;i++)step(g,0)
+ g.doors()
+ assert.equal(g.phase,'closing')
+ assert(g.angry)
+ for(let i=0;i<10;i++)step(g,0)
+ if(reopen){
+   g.doors()
+   assert(!g.angry)
+   while(g.phase!=='ready')step(g,0)
+   g.doors()
+ }
+ while(g.phase==='closing')step(g,0)
+ assert.deepEqual(shouts,reopen?['door','saved']:['door'])
+ assert.equal(g.phase,'driving')
+ assert.equal(g.people,reopen?17:0)
+ assert.equal(g.total,g.people)
+ assert.equal(g.extra,reopen?50:-170)
+}
+const cruel=new Service()
+cruel.doors()
+while(cruel.dwell<.88)step(cruel,0)
+assert.equal(cruel.people,16)
+cruel.doors()
+while(cruel.phase==='closing')step(cruel,0)
+assert.equal(cruel.extra,65)
+assert.equal(cruel.incidents.denied,1)
+const openRun=new Service()
+openRun.doors()
+while(openRun.phase!=='ready')step(openRun,0)
+for(let i=0;i<100;i++)step(openRun,5)
+assert.equal(openRun.phase,'driving')
+assert.equal(openRun.door,1)
+assert(openRun.v>.5);assert.equal(openRun.extra,-40)
+console.log('Checked passenger reactions, audio, early closure, rescue, departure and timing bonus')
 const testCar=new Group()
 for(const path of paths){
  let prev
@@ -240,3 +303,34 @@ for(let i=1;i<route.length;i++)for(const choice of [0,1]){
  assert(g.taskResults[0].won&&g.score>=100)
 }
 console.log('Checked all 20 optional challenges')
+
+import {platformWalk} from './src/crowds.js'
+for(let person=0;person<44;person++){
+ let previous=platformWalk(person,0,0)
+ for(let step=1;step<2400;step++){
+  const next=platformWalk(person,0,.02*step)
+  const dx=next.x-previous.x,dz=next.z-previous.z
+  assert(Math.abs(Math.hypot(dx,dz)-.02)<.00001)
+  assert((dx*Math.sin(next.heading)-dz*Math.cos(next.heading))/.02>.999)
+  if(next.z<-3.2)assert(next.x<3.1)
+  previous=next
+ }
+ assert(previous.x>8)
+}
+const walkOff=new Service(()=>{},true,6)
+walkOff.doors()
+while(walkOff.phase!=='ready')step(walkOff,0)
+const departures=walkOff.walkers.map(w=>({...w}))
+assert.equal(departures.length,route[6].off)
+walkOff.doors()
+while(walkOff.phase==='closing')step(walkOff,0)
+for(let k=0;k<200;k++)step(walkOff,2)
+assert.equal(walkOff.i,7)
+assert.deepEqual(walkOff.walkers,departures)
+console.log('Checked platform exits, facing direction and persistence after the tram leaves')
+const panic=new Service()
+Object.assign(panic,{phase:'driving',i:1,s:264,v:4,catching:true})
+panic.tick(1/90,0,1,true)
+assert.equal(panic.catching,false)
+assert.equal(panic.action,-1)
+assert(readFileSync('public/heckle/shut.mp3').length>5000)

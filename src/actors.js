@@ -70,12 +70,45 @@ export function rider(id){
 const ramp=(v,a,b)=>T.MathUtils.smoothstep(v,a,b)
 const pockets=new Set([2,7,9])
 const coats=new Set([0,3,8,12])
+// The late commuter's loose sleeves need to rotate away from the hips.
+// Follow mesh connectivity below the armpits, including coincident UV seams.
+function sleeves(geo){
+ const p=geo.attributes.position,h=geo.boundingBox.max.y
+ const parent=Array.from({length:p.count},(_,i)=>i)
+ const root=i=>parent[i]===i?i:(parent[i]=root(parent[i]))
+ const same=new Map(),seeds=[]
+ for(let i=0;i<p.count;i++){
+  const key=[p.getX(i),p.getY(i),p.getZ(i)].join('/')
+  if(same.has(key))parent[i]=same.get(key)
+  else same.set(key,i)
+  if(Math.abs(p.getX(i))>.16*h&&p.getY(i)<.58*h)seeds.push(i)
+ }
+ const idx=geo.index.array
+ for(let k=0;k<idx.length;k+=3){
+  const a=idx[k],b=idx[k+1],c=idx[k+2]
+  if(Math.max(p.getY(a),p.getY(b),p.getY(c))>.68*h)continue
+  parent[root(b)]=root(a);parent[root(c)]=root(a)
+ }
+ const arms=new Set(seeds.map(root))
+ return i=>arms.has(root(i))
+}
 // Bone weights in standing pose, shared by everyone wearing the same outfit.
 function skin(geo,id){
  const p=geo.attributes.position,H=geo.boundingBox.max.y
+ const separate=id===13&&sleeves(geo)
  const w=new Float32Array(p.count*4),idx=new Uint16Array(p.count*4)
  for(let i=0;i<p.count;i++){
   const x=p.getX(i)/H,y=p.getY(i)/H,a=Math.abs(x),side=x>0?1:0,k=i*4
+  if(separate&&y>.385&&y<.842){
+   const shoulder=ramp(a,.078,.132)*(1-ramp(y,.747,.84))
+   const mix=ramp(y,.63,.704)
+   const arm=(separate(i)?1-mix:0)+mix*shoulder
+   const upper=ramp(y,.562,.636),spine=ramp(y,.57,.68),head=ramp(y,.806,.864)
+   idx.set([9+side,11+side,y>.8?2:0,1],k)
+   const rest=y>.8?head:1-spine
+   w.set([arm*upper,arm*(1-upper),(1-arm)*rest,(1-arm)*(1-rest)],k)
+   continue
+  }
   const arm=pockets.has(id)?0:ramp(a,id===5?.098:.106,id===5?.126:.139)*ramp(y,id===5?.145:.371,id===5?.216:.48)*(1-ramp(y,.723,.837))
   const head=ramp(y,.806,.864)
   const leg=(1-ramp(y,coats.has(id)?.272:.404,coats.has(id)?.49:.529))*(1-arm)
@@ -115,12 +148,13 @@ export function human(id,variant=0){
   bones.push(thigh,shin,foot)
  }
  for(const d of [-1,1])bones.push(bone(spine,d*h*.115,h*.181,0))
+ if(id===13)for(let k=0;k<2;k++)bones.push(bone(bones[9+k],(k?1:-1)*h*.033,-h*.16,-.019))
  mesh.bind(new T.Skeleton(bones))
  const scale=.976+.048*(variant%1)
  body.scale.set(scale*(.96+.10*((variant*3.3)%1)),scale,scale)
  body.add(shadow(1.15,.87,.018))
  const swing=coats.has(id)?.78:1
- body.userData.pose=(now,phase,walk,distance,heading=0)=>{
+ body.userData.pose=(now,phase,walk,distance,heading=0,rage=0)=>{
   mesh.geometry=list[id*2+(distance<24?1:0)]
   const breath=Math.sin(now*1.91+variant*12),shift=Math.sin(now*.77+variant*17)
   const stride=Math.cos(phase)*walk
@@ -129,6 +163,12 @@ export function human(id,variant=0){
   pelvis.rotation.set(.007,.105*stride,.018*shift+.025*walk*Math.sin(phase))
   spine.rotation.set(.023+walk*.044,-.247*stride+.08*shift,-.030*shift)
   neck.rotation.set(.03+.055*breath,heading+.24*Math.sin(.89*now+13*variant)-.07*stride,.027*shift)
+  if(rage){
+   spine.rotation.x+=rage*.14
+   spine.rotation.y+=rage*.20*Math.sin(10*now)
+   neck.rotation.x+=rage*.14*Math.sin(15*now)
+   pelvis.position.y+=rage*.046*Math.abs(Math.sin(10*now))
+  }
   for(let k=0;k<2;k++){
    const q=phase+Math.PI*k
    const flex=walk*swing*(.06+.64*Math.max(0,-Math.sin(q))**2)
@@ -138,7 +178,10 @@ export function human(id,variant=0){
    bones[5+k*3].rotation.x=-hip-flex+.24*walk*Math.max(0,-Math.sin(q))
    const arm=bones[9+k]
    arm.rotation.x=-.041+(.22*walk*Math.cos(q)+.033*breath)*(id===5?.4:1)
-   arm.rotation.z=(k?1:-1)*(.019+.015*breath)
+   const wave=Math.sin(11*now+k*1.85)
+   arm.rotation.z=(k?1:-1)*(.019+.015*breath+rage*(1.12+.39*wave))
+   arm.rotation.x-=rage*(.41+.19*Math.cos(8*now+k*3))
+   if(id===13)bones[11+k].rotation.set(-.44*rage,0,(k?1:-1)*rage*(1.21+.29*Math.cos(12*now+k*1.85)))
   }
  }
  return body

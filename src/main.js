@@ -46,7 +46,27 @@ function full(){
 $('expand').onclick=full
 if(!document.fullscreenEnabled)$('expand').hidden=true
 document.onfullscreenchange=()=>{$('expand').innerHTML=icon(document.fullscreenElement?'shrink':'expand')}
-let until=-1,realUntil=0
+let until=-1,realUntil=0,captionEnd=-1
+const desk=$('monitor'),log=$('ledger')
+function signed(n){return (n<0?'−':'+')+Math.abs(n).toLocaleString()}
+function scoreChange({delta,reason}){
+ const row=document.createElement('div')
+ row.className=delta<0?'loss':'gain'
+ row.textContent=signed(delta)+'  ·  '+reason
+ row.expires=g.time+3.4
+ log.prepend(row)
+ if(log.childElementCount>3)log.lastChild.remove()
+}
+function passenger({kind,i,text}){
+ audio.heckle(kind,i)
+ const en=audio.speech==='en'
+ const bubble=$('heckle')
+ bubble.querySelector('strong').textContent='“'+text[en?1:0]+'”'
+ bubble.querySelector('small').textContent=en?'':text[1]
+ bubble.hidden=false;captionEnd=g.time+3.15
+ if(kind==='door'&&!stayInCab)camera(3,false)
+}
+
 function message(t,d=2.5){$('notice').textContent=t;until=g.time+d;realUntil=performance.now()+d*1000}
 function camera(mode,notify=true){
  cam=mode;pan=tilt=0;$('cab').hidden=mode!==0
@@ -60,22 +80,27 @@ function cycle(){
 $('view').onclick=cycle
 function onEvent(type,k){
  switch(type){
- case 'opening':if(!stayInCab)camera(3,false);audio.open(false);audio.prime(g.i+1);break
- case 'requested':message(g.closeRequested?'Doors will close when clear':'Close request cancelled',1.6);break
+ case 'points':scoreChange(k);break
+ case 'passenger':passenger(k);break
+ case 'derail':controller.sync(false);camera(2,false);audio.impact();break
+ case 'recovered':camera(defaultCam,false);message('Back on the rails · Try the brakes this time');break
+ case 'clear':if(g.phase==='driving'&&cam===3)camera(defaultCam,false);break
+ case 'opening':
+   if(g.phase==='opening'&&!stayInCab)camera(3,false)
+   audio.open(false);audio.prime(g.i+1);break
  case 'boarding':audio.chime(g.i);break
  case 'closing':audio.open(true);break
  case 'depart':
-   camera(defaultCam,false)
-   message('Departed '+route[g.i-1].name+'  ·  +'+g.results.at(-1).score+' pts',2.8);break
+   if(!g.angry)camera(defaultCam,false)
+   break
  case 'horn':audio.horn();break
- case 'approach':audio.speak(g);break
+ case 'approach':if(captionEnd<g.time)audio.speak(g);break
  case 'task':message(k.name+(k.won?' · +100 pts':' · Challenge missed'),3.4);if(k.won)audio.chime();break
  case 'stamp':
   if(!album.includes(k.name)){album.push(k.name);save()}
   message('Stamp earned  ·  '+k.name+'  +100',4);audio.chime(1);break
  case 'missed':audio.tone(220,.8,.21);break
- case 'stopped':audio.tone(110,.4,.19);if(!stayInCab)camera(3,false);break
- case 'locked':message(g.phase==='driving'?'Stop at the platform to release the doors':'Wait for the doors and passengers',1.5);break
+ case 'stopped':controller.sync(false);audio.tone(110,.4,.19);if(!stayInCab)camera(3,false);break
  case 'finish':finish();break
  }
 }
@@ -125,10 +150,10 @@ $('settings').onclick=()=>modalScreen('Drive settings',settings()+'<button class
 function help(){
  const back=running?pause:close
  modalScreen('How to play','<p>Drive tram T3 from Tondi through central Tallinn to Kadriorg. The track follows the mapped route. Running times and speed limits are tuned for the game. Each stop is worth 500 points. Keep to the speed limit, arrive within three seconds and close the doors just before departure.</p>'+
- '<p>After the doors close, pull the handle down for power (P1–P5) or push it up for braking (B1–B8). Drag the grip or tap a mark. The lever stays in place. Select N to coast.</p>'+
+ '<p>Pull the handle down for power (P1–P5) or push it up for braking (B1–B8). Drag the grip or tap a mark. The lever stays in place. Select N to coast.</p>'+
  '<div class="notes"><div>Step toward power <kbd>W / ↑</kbd></div><div>Step toward braking <kbd>S / ↓</kbd></div><div>Coast in neutral <kbd>N</kbd></div><div>Full brake <kbd>B</kbd></div><div>Open or close doors <kbd>Space</kbd></div><div>Bell · collect a nearby stamp <kbd>H</kbd></div><div>Camera · drag the scene to look around <kbd>C</kbd></div><div>Route map <kbd>R</kbd></div><div>Pause and timetable <kbd>Esc</kbd></div></div>'+
- '<p>Hold a key to move through several notches. Automatic platform braking takes over when you reach the braking distance. Switch it off to stop manually within 5 m of the marker. Press B or tap B8 at the brake cue. A missed stop can be corrected with Space for a time and score penalty.</p>'+
- '<p>Conductor mode drives between stops while you handle the doors. Move the lever to drive manually for the rest of this shift. During boarding, tap Close when clear to queue the doors. Tap again to cancel. The driver still controls departure.</p><p>Challenge mode adds one optional task per leg. Watch the amber prompt after departure. Each success earns 100 points. Switch on before leaving a stop. Conductor mode handles the throttle for you, so switch it off for challenges.</p>'+settings()+
+ '<p>Hold a key to move through several notches. Automatic platform braking takes over when you reach the braking distance. Switch it off to stop manually within 5 m of the marker. Press B or tap B8 at the brake cue. P5 at more than 24 km/h above the limit overrides the assist. Blast past a stop and lose 200 points. Use X to recover from a low-speed overrun or a derailment.</p><p>Run a red light and lose 150 points. Wait within 10 m and go on green for +50. Speeding costs 10–25 every two seconds. Take a tight bend too fast and you can slide off the rails for −500.</p><p>Open and close the doors anytime. Drive with them open for −40 every four seconds. Leave people stranded for −10 each. Catch the very last runner in the final second for a cheeky +75, or reopen before the doors shut and finish boarding for +50. Passengers may swear.</p>'+
+ '<p>Conductor mode drives between stops while you handle the doors. Move the lever to drive manually for the rest of this shift. Use the green and white buttons for the doors. Space reverses them even mid-slide. Press the red mushroom for full braking.</p><p>Challenge mode adds one optional task per leg. Watch the amber prompt after departure. Each success earns 100 points. Switch on before leaving a stop. Conductor mode handles the throttle for you, so switch it off for challenges.</p>'+settings()+
  '<button class="primary" id="ok">Got it</button>',back,()=>{connect();$('ok').onclick=back})
 }
 $('help').onclick=help
@@ -174,7 +199,8 @@ function finish(){
  const grade=ratio>=.98?'S':ratio>=.87?'A':ratio>=.72?'B':'C'
  modalScreen('Shift complete','<p class="accent">Grade '+grade+' &nbsp; · &nbsp; '+g.score.toLocaleString()+' pts &nbsp; · &nbsp; Best '+best.toLocaleString()+'</p><p>You carried '+g.total+' passengers across '+g.results.length+' stops and collected '+g.collected.length+' of 4 stamps.</p>'+
  (g.taskResults.length?'<p class="accent">Challenges · '+g.taskResults.filter(r=>r.won).length+' / '+g.taskResults.length+' · +'+g.taskResults.filter(r=>r.won).length*100+' pts</p>':'')+
- g.results.map((a,i)=>'<div class="record"><b>'+route[i+g.origin].name+'</b><span>'+(i===0?'Origin':timing(a.arr)+' · '+(a.corrected?'Reset':Math.abs(a.error).toFixed(1)+' m'))+'</span><strong>+'+a.score+'</strong></div>').join('')+'<div class="pair"><button id="home" class="glass">Main menu</button><button id="retry" class="primary">New shift</button></div>',null,()=>{$('home').onclick=menu;$('retry').onclick=start})
+ '<p>Red lights '+g.incidents.reds+' · Derailments '+g.incidents.derailed+' · Left behind '+g.incidents.denied+' · Skipped stops '+g.incidents.skipped+'</p><p>Bonuses and penalties &nbsp; '+signed(g.extra)+' pts</p>'+
+ g.results.map((a,i)=>'<div class="record"><b>'+route[i+g.origin].name+'</b><span>'+(a.skipped?'Skipped':i===0?'Origin':timing(a.arr)+' · '+(a.corrected?'Reset':Math.abs(a.error).toFixed(1)+' m'))+'</span><strong>+'+a.score+'</strong></div>').join('')+'<div class="pair"><button id="home" class="glass">Main menu</button><button id="retry" class="primary">New shift</button></div>',null,()=>{$('home').onclick=menu;$('retry').onclick=start})
 }
 async function start(){
  if(loading)return
@@ -185,6 +211,7 @@ async function start(){
   auto=autoDefault
   g=new Service(onEvent,assist||auto,origin,challenges);audio.last=-99;release();camera(stayInCab?0:3,false);defaultCam=0;until=-1
   $('notice').textContent='';$('bonus').textContent=''
+  captionEnd=-1;log.replaceChildren();controller.sync(false)
   world(g,cam);hud();$('menu').hidden=true;$('game').hidden=false;$('view').hidden=false;$('pause').hidden=false
   last=performance.now();running=true;audio.tone(740,.54,.11)
  }catch(e){
@@ -200,45 +227,71 @@ function hud(){
  let st=g.station,isDriving=g.phase==='driving',last=g.i===route.length-1,km=g.v*3.6,d=g.left
  const red=km>g.limit+1
  write('badge','T3')
- write('next',isDriving?'Next stop  ·  '+(g.i+1)+' / '+route.length:g.phase==='missed'?'Overrun':'At stop')
+ write('next',g.crash?'Derailed':isDriving?'Next stop  ·  '+(g.i+1)+' / '+route.length:g.phase==='missed'?'Overrun':'At stop')
  const street=g.s<246?'Tondi':g.s<3592?'Pärnu mnt':g.s<3640?'Viru väljak':g.s<4865?'Narva mnt':'A. Weizenbergi'
  html($('stationName'),st.name+(isDriving?'<small>'+street+'</small>':''))
- html($('schedule'),isDriving?'<div>Arrive '+clock(st.arr)+'</div>'+(d>1000?(d/1000).toFixed(2)+' km':(d<0?'+':'')+Math.abs(d).toFixed(d<20?1:0)+' m'):last?'<div>Terminus</div>'+clock(st.arr):'<div>Depart</div>'+clock(st.dep))
- write('clock',clock(g.time));write('velocity',Math.round(km));write('limit',isDriving?g.limit:st.limit||'–')
+ html($('schedule'),isDriving||g.crash?'<div>Arrive '+clock(st.arr)+'</div>'+(d>1000?(d/1000).toFixed(2)+' km':(d<0?'+':'')+Math.abs(d).toFixed(d<20?1:0)+' m'):last?'<div>Terminus</div>'+clock(st.arr):'<div>Depart</div>'+clock(st.dep))
+ write('clock',clock(g.time));write('velocity',Math.round(km));write('limit',isDriving||g.crash?g.limit:st.limit||'–')
  $('velocity').style.color=red?'var(--red)':'white'
- const passengers=g.people-Math.round(st.off*Math.min(1,g.dwell*2.5))+Math.round(st.on*clamp((g.dwell-.29)*1.409,0,1))
- write('pax',g.phase==='boarding'?passengers:g.people)
+ write('pax',g.people)
+ write('score',g.score.toLocaleString());$('scoreBox').classList.toggle('negative',g.score<0)
+ while(log.lastChild&&log.lastChild.expires<=g.time)log.lastChild.remove()
+ $('heckle').hidden=g.time>=captionEnd
+ $('notices').hidden=!$('heckle').hidden||!!g.crash
+ const lamp=g.light,light=$('light')
+ light.hidden=!(isDriving&&lamp&&lamp.d<Math.min(d+5,Math.max(210,g.stopping+45)))
+ if(!light.hidden){
+   light.dataset.color=lamp.color
+   light.querySelector('span').textContent=lamp.color+' · '+Math.ceil(lamp.d)+' m'+(lamp.wait?' · '+lamp.wait+'s':'')
+ }
+ const lost=g.phase==='missed'||!!g.crash
+ $('wreck').hidden=!lost
+ if(lost){
+   $('wreck').querySelector('b').textContent=g.crash?'Off the rails · '+Math.round(g.crash.speed)+' km/h':'Past the marker'
+   $('recover').disabled=!!g.crash&&g.time-g.crash.time<1.5
+   write('recover',g.crash?'Back on rails  ·  X':'Reposition  ·  −80  ·  X')
+ }
+ write('runName',st.name);write('metres',Math.round(Math.max(0,d))+' m')
+ write('brakeDist',Math.ceil(g.stopping)+' m B8')
+ const statusDoor=g.doorOpen?g.door===1?'Open':'Opening':g.door>0?'Closing':'Closed'
+ write('doorState',statusDoor)
+ desk.style.setProperty('--open',g.door)
+ desk.style.setProperty('--effort',g.action)
+ desk.classList.toggle('unsealed',g.doorOpen||g.door>0)
+ $('doors').classList.toggle('lit',g.doorOpen)
+ $('shut').classList.toggle('lit',!g.doorOpen&&g.door===0)
+ $('emergency').classList.toggle('lit',g.action<=-.999)
  const notch=Math.round(g.action*(g.action<0?-fullBrake:fullPower))
  const status=!isDriving?'Stopped':g.catching?'Stop assist':auto?'Auto':notch>0?'Power':notch<0?'Braking':km>0?'Coasting':'Standby'
- const unlocked=isDriving&&!g.catching
- controller.sync(unlocked,!unlocked||auto?notch:null)
+ const unlocked=!lost&&(isDriving||!last)
+ controller.sync(unlocked,!unlocked||auto?notch:g.catching?0:null,g.catching?notch:null)
  write('handle',status)
  write('gear',notchName(notch))
  const color=notch<0?'var(--red)':notch>0?'var(--lime)':'white'
  $('gear').style.color=color
- dial(km,isDriving?g.limit:st.limit||100)
+ dial(km,isDriving||g.crash?g.limit:st.limit||100)
  $('progress').firstElementChild.style.width=clamp((g.s-route[g.origin].s)/(route.at(-1).s-route[g.origin].s)*100,0,100)+'%'
- const to=st.dep-g.time,action=$('doors')
- let txt='Open doors',msg='',sub='',warn=false
+ const to=st.dep-g.time
+ let msg='',sub='',warn=false
  if(g.phase==='stopped'){
    msg=last?'Open doors to let everyone off':'Open doors to board passengers'
    sub=g.i!==g.origin?timing(g.delay)+' · '+(g.corrected?'Position corrected':Math.abs(g.offset).toFixed(1)+' m from marker'):st.on+' waiting · Open doors to start the clock'
- }else if(g.phase==='opening'){msg='Doors opening';txt='Opening'}
+ }else if(g.phase==='opening'){msg='Doors opening'}
  else if(g.phase==='boarding'){
    msg=(last?'Alighting':st.off&&g.dwell<.4?'Alighting':'Boarding')+' · '+Math.floor(g.dwell*100)+'%'
-   sub=st.off+' off · '+st.on+' on';txt=g.closeRequested?'Cancel close':'Close when clear'
-   if(g.closeRequested)sub='Doors will close after boarding'
+   sub=g.exchange.exiting+' off · '+st.on+' on · Space to close'
  }else if(g.phase==='ready'){
-   txt='Close doors'
    msg=last?'Close doors to finish the shift':to>2.3?'Depart in '+Math.ceil(to)+'s · Hold the doors':to<0?'Close doors · '+Math.ceil(-to)+'s late':'Close doors now'
    sub=last?'All passengers off':g.people+' on board · '+clock(st.dep)+' departure'
- }else if(g.phase==='closing'){msg='Doors closing';txt='Closing'}
- else if(g.phase==='missed'){msg='Past the marker · Reposition the tram';sub='9s recovery · 80 point penalty';warn=true;txt='Reposition'}
+ }else if(g.phase==='closing'){msg='Doors closing';sub=g.angry?'Space to let them in':''}
+
  else if(isDriving){
-   txt='Doors'
    const toBrake=g.toBrake
-   if(g.catching){msg=d>8?'Automatic braking':'Stop assist · Aligning';sub=Math.max(0,d).toFixed(1)+' m to '+st.name}
+   if(g.door>.03&&km>1){msg='Doors '+statusDoor.toLowerCase()+' at '+Math.round(km)+' km/h';warn=true;sub='Space to reverse the doors'}
+   else if(g.risk>.02||Math.abs(g.force)>3.8){msg='Wheels lifting · Brake!';warn=true;sub='B8 · Hold on to your coffee'}
+   else if(g.catching){msg=d>8?'Automatic braking':'Stop assist · Aligning';sub=Math.max(0,d).toFixed(1)+' m to '+st.name}
    else if(auto){msg='Conductor mode · '+(g.action<0?'Braking':'Driving to '+st.name);sub='Move the lever to take control'}
+   else if(km>g.limit+24&&notch===fullPower){msg='Too fast · Stop assist overridden';warn=true;sub='B to brake'}
    else if(g.assist&&km>3&&toBrake<Math.max(18,g.v*5)){msg='Automatic braking in '+Math.ceil(Math.max(0,toBrake))+' m';sub='Stop assist · '+st.name}
    else if(d<=5&&g.v<3){msg='Brake to a full stop';sub=Math.abs(d).toFixed(1)+' m from marker'}
    else if(km>3&&(toBrake<=0||notch===fullBrake&&d-g.stopping<=(g.assist?8.5:5))){
@@ -259,9 +312,6 @@ function hud(){
    else if(notch===0&&km<g.limit-10)msg='Add power · Limit '+g.limit+' km/h'
  }
  html($('advice'),msg+(sub?'<small>'+sub+'</small>':''));$('advice').classList.toggle('warn',warn)
- if(action.querySelector('span').textContent!==txt)action.querySelector('span').textContent=txt
- action.disabled=!['stopped','boarding','ready','missed'].includes(g.phase)
- action.classList.toggle('go',!action.disabled&&g.phase!=='boarding'&&(g.phase!=='ready'||to<=2.3||last))
  if(g.time>until||performance.now()>realUntil)write('notice','')
  let k=g.secret
  write('bonus',g.task?g.task.prompt():k?k.hint+' · Ring bell':'')
@@ -270,11 +320,12 @@ function frame(now){
  requestAnimationFrame(frame)
  if(!running||modal.open||loading)return
  let dt=Math.max(0,Math.min(.19,(now-last)*.001));last=now
- const manual=controller.value(now)
+ let manual=controller.value(now)
  while(dt>.00001&&running){
    const t=Math.min(dt,1/90)
    const force=effort(auto?automaticNotch(g):manual)
-   g.tick(t,Math.max(0,force),Math.max(0,-force))
+   g.tick(t,Math.max(0,force),Math.max(0,-force),!auto&&manual===fullBrake)
+   if(g.phase!=='driving')manual=0
    dt-=t
  }
  if(!drag){pan*=.9;tilt*=.9}
@@ -282,7 +333,10 @@ function frame(now){
  audio.drive(g,pass);hud()
 }
 requestAnimationFrame(frame)
-$('doors').onclick=()=>g.doors()
+$('doors').onclick=()=>{if(!g.doorOpen)g.doors()}
+$('shut').onclick=()=>{if(g.doorOpen)g.doors()}
+$('emergency').onclick=()=>{controller.release();controller.keydown('KeyB')}
+$('recover').onclick=()=>g.recover()
 $('horn').onclick=()=>g.horn()
 $('world').onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};$('world').setPointerCapture(e.pointerId)}
 $('world').onpointermove=e=>{if(drag){pan=clamp((drag.x-e.clientX)/innerWidth*2.4,-1.52,1.52);tilt=clamp((e.clientY-drag.y)/innerHeight*1.75,-.63,.63)}}
@@ -298,6 +352,7 @@ window.onkeydown=e=>{
  if(e.repeat)return
  controller.keydown(c)
  if(c==='Space')g.doors()
+ if(c==='KeyX')g.recover()
  if(c==='KeyH')g.horn()
  if(c==='KeyR')mapScreen()
  if(c==='KeyC')cycle()

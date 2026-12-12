@@ -90,14 +90,16 @@ Street-level reference for A. Weizenbergi 14 and adjacent houses
 https://www.city24.ee/en/real-estate/apartments-for-sale/tallinn-kadriorg-a-weizenbergi-tn/2083540
 
 
-Stop announcements
-Synthesised for this game with Piper. No recordings of actual tram announcements.
+Stop announcements and fictional passenger reactions
+Most speech was synthesised for this game with Piper. No recordings of actual tram announcements.
 Estonian names and announcements use et_EE-news-medium, Mari.
 Speech Corpus of Estonian News Sentences, University of Tartu, Institute of Computer Science.
 Liisa Rätsep, Liisi Piits, Hille Pajupuu, Indrek Hein and Mark Fišel. CC BY.
 https://huggingface.co/rhasspy/piper-voices/tree/main/et/et_EE/news/medium
 https://metashare.ut.ee/repository/browse/speech-corpus-of-estonian-news-sentences/37b7c5d6a0d411eebb4773db10791bcfb0c0cf788d2d4030bfaf2f2e6e55dd8d/
-English introductions use en_GB-alba-medium. University of Edinburgh,
+The first Estonian door protest and the pneumatic closing sound were generated with ElevenLabs.
+Other passenger reactions also use Albert, Kalev and Vesta. The game adds pitch changes, compression and synthesised screams.
+English announcements and reactions use en_GB-alba-medium. University of Edinburgh,
 Alba speech corpus, CC BY 4.0. Audio was sequenced, filtered and compressed.
 https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/alba/medium
 https://datashare.ed.ac.uk/handle/10283/3270

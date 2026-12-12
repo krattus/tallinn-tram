@@ -1,0 +1,86 @@
+{
+ "door": [
+  [
+   "Kurat, ma ju tulen!",
+   "Damn it, I'm right here!"
+  ],
+  [
+   "Hei! Tee uks lahti!",
+   "Hey! Open the bloody door!"
+  ],
+  [
+   "No mida kuradit!",
+   "What the hell?!"
+  ],
+  [
+   "Oota! Mu sõber jäi peale!",
+   "Wait! My mate's still on there!"
+  ],
+  [
+   "No aitäh, kurat!",
+   "Oh, bloody brilliant!"
+  ]
+ ],
+ "speed": [
+  [
+   "Kurat! Pidurda!",
+   "Bloody hell! Brake!"
+  ],
+  [
+   "Mis kuradi ralli see on?!",
+   "What the hell is this, a rally?!"
+  ],
+  [
+   "Persse, mu kohv!",
+   "Shit! My coffee!"
+  ],
+  [
+   "Appi! Ma tahan maha!",
+   "Help! Let me off!"
+  ],
+  [
+   "Püha jumal! Me lendame!",
+   "Oh my God! We're flying!"
+  ]
+ ],
+ "red": [
+  [
+   "See oli ju punane!",
+   "That was a red light!"
+  ],
+  [
+   "Kurat, värvipime oled või?!",
+   "Bloody hell, are you colour-blind?!"
+  ]
+ ],
+ "wind": [
+  [
+   "Uks on lahti, kurat!",
+   "Shut the bloody doors!"
+  ],
+  [
+   "Mu müts!",
+   "My hat!"
+  ]
+ ],
+ "crash": [
+  [
+   "Appi! Mis nüüd saab?!",
+   "Oh shit! What now?!"
+  ],
+  [
+   "Pagan! Nüüd lähme jala!",
+   "Great! Now we're walking!"
+  ]
+ ],
+ "saved": [
+  [
+   "Ah, aitäh!",
+   "Ah, thank you!"
+  ],
+  [
+   "No lõpuks ometi!",
+   "About bloody time!"
+  ]
+ ]
+}

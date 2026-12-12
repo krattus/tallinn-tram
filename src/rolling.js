@@ -174,8 +174,16 @@ export function trams(scene){
      const s=(j?where+distance:game.s)-i*unit
      g.visible=j?where+distance>32&&where+distance<back.length/2-111&&Math.abs(distance)<405:outside
      if(!g.visible)continue
-     const a=v3(0,0,s,path),b=v3(0,0,s-unit,path)
+     const crash=!j&&game.crash
+     const t=crash?game.time-crash.time:0
+     // Slide along the tangent, then swing the trailing sections around each joint.
+     const progress=1-Math.pow(1-Math.min(1,t/1.45),3)
+     const slip=k=>crash?crash.side*[3.95,1.38,-.55,0][k]*progress:0
+     const lift=k=>crash?.37*progress*(1-k/3)+.23*Math.abs(Math.sin(12*t))*Math.exp(-t*2):0
+     const shift=crash?Math.min(11,crash.speed*.15)*progress:0
+     const a=v3(slip(i),lift(i),s+shift,path),b=v3(slip(i+1),lift(i+1),s+shift-unit,path)
      g.position.copy(a);g.lookAt(b)
+     if(crash)g.rotateZ(crash.side*progress*(.32-.096*i+.29*Math.sin(9*t)*Math.exp(-t*1.6)))
      g.scale.z=a.distanceTo(b)/unit
      riders.forEach((person,k)=>{person.visible=j===1||game.people>(k*3+i)*3})
      leaves.forEach((leaf,k)=>{

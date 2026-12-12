@@ -163,7 +163,7 @@ export function signal(b,z){
  b.box(x,3.39,z,.431,1.02,.276,dark)
  for(let i=0;i<3;i++){
   b.box(x,3.69-i*.3,z-.226,.373,.039,.305,iron)
-  b.face(x,3.54-i*.3,z-.153,.212,.208,i===2?0x66ffaa:0x181e22)
+  b.face(x,3.54-i*.3,z-.153,.212,.208,0x181e22)
  }
- b.face(x,2.94,z-.17,.89,.89,0x58ffbb,'halo')
+
 }

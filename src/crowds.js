@@ -2,7 +2,7 @@ import {position,rand,point} from './mesh.js'
 import {back,returnStops} from './layout.js'
 import {groundAt} from './terrain.js'
 import {human} from './actors.js'
-import {clamp} from './service.js'
+import {clamp,crossing} from './service.js'
 import locations from '../public/street/locations.json' with {type:'json'}
 
 const smooth=t=>t*t*(3-2*t)
@@ -32,42 +32,120 @@ export function walkAt(path,distance){
  return {x:x+ux*along+un*across,n:n+un*along-ux*across,
          yaw:yaw+(backward?Math.PI:0)+turn}
 }
+export const doorway=i=>(i%2?-7.69:-3.03)-Math.floor(i%6/2)*10.34
+// Distances measured from the door sill. Two tangent quarter-circles lead
+// into the clear lane in front of the shelter and around the end railing.
+export function platformWalk(i,offset,metres){
+ const start=doorway(i)+offset,lane=2.92+.135*Math.sin(i*2.41)
+ const r=.65,turn=r*Math.PI/2,corner=Math.max(2.24,start+r*2+.08)
+ const d=metres-(lane-r-1.69)
+ if(d<=0)return {x:1.69+metres,z:start,heading:Math.PI/2}
+ if(d<turn){
+  const a=d/r
+  return {x:lane-r+r*Math.sin(a),z:start+r*(1-Math.cos(a)),heading:Math.PI/2+a}
+ }
+ const remaining=d-turn-(corner-start-2*r)
+ if(remaining<0)return {x:lane,z:start+r+d-turn,heading:Math.PI}
+ if(remaining<turn){
+  const a=remaining/r
+  return {x:lane+r*(1-Math.cos(a)),z:corner-r+r*Math.sin(a),heading:Math.PI-a}
+ }
+ return {x:lane+r+remaining-turn,z:corner,heading:Math.PI/2}
+}
 export function crowds(scene){
  const r=rand(69),create=i=>{
   const body=human((i*7+3)%15,r())
   scene.add(body)
   return {body,phase:r()*Math.PI*2,turn:r()-.5}
  }
- const passengers=Array.from({length:48},(_,i)=>({...create(i),i:i%24,off:i>=24}))
+ const passengers=Array.from({length:24},(_,i)=>({...create(i),i}))
+ const leaving=[]
  const pedestrians=Array.from({length:35},(_,i)=>create(i+51))
  const opposite=Array.from({length:10},(_,i)=>create(i+10))
+ // A late arriver at the leading door stays visible after the tram departs.
+ const late=human(13,.61)
+ scene.add(late)
  let clock=0
  return (g,dt)=>{
   clock+=dt
   // Idle motion continues while the service clock waits for the first door release.
-  const st=g.station,stop=['driving','missed'].includes(g.phase)?st.s:g.s
-  for(let {body,i:seat,off,phase,turn} of passengers){
-   const i=(seat+g.i*5)%24
-   body.visible=g.left<150&&g.left>=-6&&(off?g.dwell>0&&i<st.off:i<st.on)
+  const st=g.station,stop=['driving','missed','derailed'].includes(g.phase)?st.s:g.s
+  const angry=g.angry
+  const waiting=g.stranded&&Math.abs(g.s-g.stranded.st.s)<80?g.stranded:null
+  const p=crossing(g.dwell,0,false,g.exchange.exiting)
+  late.visible=!!angry||!!waiting||!!(st.on&&g.left<120&&g.left>=-5&&p<1)
+  if(late.visible){
+   const t=angry?g.time-angry.time:0
+   const progress=angry?crossing(angry.dwell,0,false,angry.exiting):p
+   const retreat=smooth(clamp(t/.44,0,1))
+   const x=2.47-1.89*progress
+   const z=angry?angry.s:stop
+   const first=angry?angry.s:st.s
+   const depth=first-1.34+(z-first-1.69)*progress
+   position(late,x+((angry?.exiting?3.76:2.89)-x)*retreat,.262+.131*clamp((1.56-x)*3,0,1)*(1-retreat),depth+(z-1.85-depth)*retreat)
+   late.rotation.y+=-2.38-.67*retreat+.13*Math.sin(t*8)
+   if(waiting&&!angry){
+    position(late,waiting.exiting?3.76:2.89,.262,waiting.st.s-1.85)
+    late.rotation.y-=3.05
+   }
+   late.children[0].castShadow=true
+   late.userData.pose(clock,progress*14,Math.min(1,progress*6)*(1-retreat),Math.abs(z-g.s),-.21,Math.min(1,t*6))
+  }
+  const ex=g.exchange
+  // Each exiting person keeps the same body and gait after departure.
+  while(leaving.length<Math.max(g.walkers.length,ex.exiting))leaving.push(create(leaving.length+24))
+  leaving.forEach(({body,phase,turn},i)=>{
+   const old=g.walkers[i]
+   const clear=old&&Math.abs(old.station-g.s)<75
+   const progress=i<ex.exiting?crossing(g.dwell,i,true,ex.exiting):0
+   const p=g.phase==='closing'?progress*smooth(clamp((g.door-.48)/.52,0,1)):progress
+   body.visible=!!clear||p>0
+   if(!body.visible)return
+   let x=.49+1.2*p,s=stop+doorway(i),heading=Math.PI/2,travel=1.2*p
+   if(clear){
+    const metres=(g.time-old.time)*(1.34+.08*turn)
+    const path=platformWalk(i,old.s-old.station,metres)
+    x=path.x;s=old.station+path.z;heading=path.heading;travel=1.2+metres
+    if(x>8){body.visible=false;return}
+   }
+   const step=clamp((1.56-x)*3,0,1)
+   position(body,x,.262+.131*step-.33*smooth(clamp((x-4.48)/.6,0,1)),s)
+   body.children[0].castShadow=Math.abs(g.s-s)<26
+   body.rotation.y+=heading
+   body.userData.pose(clock,phase+travel*5.55,1,Math.abs(g.s-s),.12*turn)
+  })
+  for(let {body,i:seat,phase,turn} of passengers){
+   const i=(seat+(waiting?waiting.i:g.i)*5)%24
+   if(waiting){
+    body.visible=i>0&&i<waiting.st.on&&crossing(waiting.dwell,i,false,waiting.exiting)<1
+    if(body.visible){
+     const row=Math.floor(i/6)
+     const s=waiting.st.s+doorway(i)+(row%2?-.91:1.02)+turn*.28
+     position(body,2.04+Math.floor(row/2)*.39+Math.sin(phase)*.105,.262,s)
+     body.rotation.y+=-1.52+turn*.58
+     body.userData.pose(clock,phase,0,Math.abs(g.s-s),turn*.65)
+    }
+    continue
+   }
+   body.visible=g.left<150&&g.left>=-6&&i>0&&i<st.on
    if(!body.visible)continue
    body.children[0].castShadow=Math.abs(g.left)<23
-   const row=Math.floor(i/6),door=(i%2?-7.69:-3.03)-Math.floor(i%6/2)*10.34
+   const row=Math.floor(i/6),door=doorway(i)
    const queue=(row%2?-.91:1.02)+turn*.28
-   const wait=2.06+Math.floor(row/2)*.84+Math.sin(phase)*.15
+   const wait=2.04+Math.floor(row/2)*.39+Math.sin(phase)*.105
    const origin=st.s+door+queue
-   const begin=off?row*.072:(st.off?.313:.01)+row*.105
-   const p=clamp((g.dwell-begin)/(off?.357:.343),0,1)
-   if(p===1||off&&p===0){body.visible=false;continue}
-   const start=off?.49:wait,goal=off?3.67:.54
-   const x=start+(goal-start)*p
-   const s=off?stop+door+1.62*p*p:origin+(stop+door-origin)*Math.min(1,p*1.45)
+   const progress=crossing(g.dwell,i,false,ex.exiting)
+   const p=g.phase==='closing'&&progress<1?progress*smooth(clamp((g.door-.55)/.45,0,1)):progress
+   if(p===1){body.visible=false;continue}
+   const x=wait+(.54-wait)*p
+   const s=origin+(stop+door-origin)*Math.min(1,p*1.45)
    const step=clamp((1.56-x)*3,0,1)
    position(body,x,.262+.131*step,s)
-   const move=off?1:Math.min(1,p*8)
-   const look=off?Math.atan2(3.2,-3.24*p):Math.atan2(goal-start,(1-smooth(clamp((p-.48)/.26,0,1)))*(origin-stop-door)*1.45)
-   const angle=i===0?-2.98+turn*.51:i===12?-1.68+turn*.44:row%2?-2.3+turn*1.78:-.79+turn*2.16
+   const move=Math.min(1,p*8)
+   const look=Math.atan2(.54-wait,(1-smooth(clamp((p-.48)/.26,0,1)))*(origin-stop-door)*1.45)
+   const angle=i===12?-1.68+turn*.44:row%2?-2.3+turn*1.78:-.79+turn*2.16
    body.rotation.y+=angle+(look-angle)*smooth(move)
-   const travel=off?3.59:Math.hypot(goal-start,origin-stop-door)
+   const travel=Math.hypot(.54-wait,origin-stop-door)
    body.userData.pose(clock,phase+travel*p*5.55,move,Math.abs(g.left-door),turn*.68*(1-move))
   }
   const [x,n]=point(g.s)

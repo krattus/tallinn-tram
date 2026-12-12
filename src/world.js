@@ -1,7 +1,8 @@
+import {signals,aspect} from './signals.js'
 import {shopMaterials} from './shops.js'
 import {cityModels} from './buildings.js'
 import * as T from 'three'
-import {textures,v3} from './mesh.js'
+import {textures,v3,mats,yaw} from './mesh.js'
 import {neighbourhoods,traffic} from './city.js'
 import {trams} from './rolling.js'
 import {crowds} from './crowds.js'
@@ -17,6 +18,52 @@ function skyDome(texture){
  }
  texture.wrapS=T.RepeatWrapping;texture.wrapT=T.ClampToEdgeWrapping
  return new T.Mesh(geo,new T.MeshBasicMaterial({map:texture,side:T.BackSide,fog:false,depthWrite:false}))
+}
+function trafficLights(scene){
+ const lens=new T.CircleGeometry(.116,20)
+ const lamps=signals.map(light=>{
+   const face=new T.Mesh(lens,new T.MeshBasicMaterial())
+   const halo=new T.Sprite(new T.SpriteMaterial({map:mats.halo.map,transparent:true,opacity:.68,blending:T.AdditiveBlending,depthWrite:false}))
+   face.rotation.y=yaw(light.s)
+   halo.scale.set(1.28,1.28,1)
+   scene.add(face,halo)
+   return {light,face,halo}
+ })
+ return ({s,time})=>{
+   for(const lamp of lamps){
+    const {light,face,halo}=lamp
+    face.visible=halo.visible=Math.abs(light.s-s)<260
+    if(!face.visible)continue
+    const color=aspect(light,time)
+    if(color===lamp.color)continue
+    lamp.color=color
+    const height=color==='red'?3.54:color==='amber'?3.24:2.94
+    face.position.copy(v3(2.26,height,light.s-.18))
+    halo.position.copy(v3(2.26,height,light.s-.21))
+    face.material.color.setHex(color==='red'?0xff2210:color==='amber'?0xffae00:0x24ff84)
+    halo.material.color.copy(face.material.color)
+   }
+ }
+}
+function skid(scene){
+ const geom=new T.BufferGeometry(),pts=new T.BufferAttribute(new Float32Array(3*108),3)
+ geom.setAttribute('position',pts)
+ const sparks=new T.Points(geom,new T.PointsMaterial({color:0xffbc41,size:.083,blending:T.AdditiveBlending,transparent:true}))
+ sparks.frustumCulled=false;scene.add(sparks)
+ return g=>{
+   const t=g.crash?g.time-g.crash.time:10
+   sparks.visible=t<1.55
+   if(!sparks.visible)return
+   const slide=1-Math.pow(Math.max(0,1-t/1.45),3),side=g.crash.side
+   sparks.position.copy(v3(3.2*side*slide,.19,g.s+slide*Math.min(11,g.crash.speed*.15)-2.3))
+   sparks.rotation.y=yaw(g.s)
+   sparks.material.opacity=Math.min(1,(1.55-t)*2)
+   for(let i=0;i<pts.count;i++){
+     const life=(t*2+i*.618)%1
+     pts.setXYZ(i,Math.sin(i*76)*life*2.3-side*.56,4*life*(1-life)*(.6+.54*Math.sin(i*17)),life*(4+2*Math.cos(i)))
+   }
+   pts.needsUpdate=true
+ }
 }
 export async function createWorld(container){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -43,6 +90,7 @@ export async function createWorld(container){
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
+ const lights=trafficLights(scene),sparks=skid(scene)
  const moveTram=trams(scene),movePassengers=crowds(scene),stream=neighbourhoods(scene),moveCars=traffic(scene)
  const resize=()=>{
    const w=innerWidth,h=innerHeight
@@ -56,10 +104,23 @@ export async function createWorld(container){
  const buildings=cityModels(scene,()=>{lastShadow=-999})
  function render(g,mode,pan=0,tilt=0){
    const s=g.s,tm=g.time
-   stream(s);buildings.move(s)
+   stream(s);buildings.move(s);lights(g);sparks(g)
    const shake=Math.min(1,g.v/14)*(.012*Math.sin(tm*9)+.006*Math.sin(tm*23))
    let fov=cam.aspect<1?78:61
-   if(mode===3){
+   if(g.crash){
+     const t=tm-g.crash.time,side=g.crash.side
+     const base=v3(0,0,s),heading=yaw(s)
+     const local=(x,y,forward)=>new T.Vector3(x,y,-forward).applyAxisAngle(T.Object3D.DEFAULT_UP,heading).add(base)
+     cam.position.copy(local(side*9,7.8,19))
+     cam.lookAt(local(side*.6,.25,2.7))
+     cam.rotateZ(Math.sin(21*t)*.08*Math.exp(-t*2.6))
+     fov=cam.aspect<1?87:53
+   }else if(mode===3&&g.angry){
+     const at=g.angry.s,shift=g.angry.exiting?.76:0
+     cam.position.copy(v3(4.33+shift,1.87,at+1.13))
+     cam.lookAt(v3(2.62+shift,1.47,at-2.17))
+     fov=cam.aspect<1?76:56
+   }else if(mode===3){
      const z=Math.min(s+3.91,g.station.s+7.05)
      cam.position.copy(v3(5.16,1.83,z))
      const nose=v3(-.86,1.65,s+.1).sub(cam.position).normalize()
@@ -72,16 +133,16 @@ export async function createWorld(container){
      const eye=mode===0?2.14:1.2
      cam.position.copy(v3(-.13,eye+shake,s+.16))
      cam.lookAt(v3(-.09,eye-(mode===0?.65:.22),s+7.1))
-     cam.rotation.z+=shake*.07
+     cam.rotation.z+=shake*.07+Math.max(-.06,Math.min(.06,g.force*.008))
    }
    cam.rotateY(-pan);cam.rotateX(tilt)
    if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
    sky.position.copy(cam.position)
-   const opposing=moveTram(g,mode>=2)
+   const opposing=moveTram(g,mode>=2||!!g.crash)
    const now=performance.now()
    const elapsed=Math.min(.09,(now-previous)*.001)
    movePassengers(g,elapsed);moveCars(g,elapsed);previous=now
-   const boarding=mode>=2&&(g.phase==='opening'||g.phase==='closing'||g.dwell>0&&g.dwell<1)
+   const boarding=mode>=2&&(g.angry||g.crash||g.phase==='opening'||g.phase==='closing'||g.dwell>0&&g.dwell<1)
    if(boarding&&Math.abs(tm-frameTime)>.081||Math.abs(s-lastShadow)>(mode===2?.35:6)||lastView!==mode||opposing<55&&Math.abs(tm-frameTime)>.085){
      lastShadow=s;lastView=mode;frameTime=tm
      sun.target.position.copy(v3(0,1,s+(mode===3?-6:14)))

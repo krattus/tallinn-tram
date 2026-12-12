@@ -14,6 +14,9 @@ export function notchAt(y){
 }
 
 export function automaticNotch(g){
+ if(g.phase!=='driving')return 0
+ const lamp=g.light
+ if(lamp&&lamp.d<g.left&&lamp.color!=='green'&&lamp.d<=g.stopping+2.5)return fullBrake
  if(g.left<=g.stopping+4)return fullBrake
  // Hysteresis keeps the handle from chattering around the speed limit.
  const targetTime=g.station.arr-g.time
@@ -68,7 +71,7 @@ export function masterController(slider,click){
   slider.classList.remove('dragging')
  }
  // While automated, follow the simulated handle until the driver moves it.
- function sync(active,drivenNotch=null){
+ function sync(active,drivenNotch=null,displayNotch=null){
   if(enabled!==active){
    enabled=active
    slider.setAttribute('aria-disabled',!enabled)
@@ -77,7 +80,7 @@ export function masterController(slider,click){
   }
   if(!active)notch=drivenNotch??0
   else if(drivenNotch!==null&&pointer===null)notch=drivenNotch
-  show(notch)
+  show(displayNotch??notch)
  }
  function move(e){
   const rect=rail.getBoundingClientRect()

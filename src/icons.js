@@ -1,4 +1,6 @@
 let icons={
+ openDoor:'<path d="M10 3H4v18h6M14 3h6v18h-6M8 12h8M10 9l-3 3 3 3m4-6 3 3-3 3"/>',
+ closeDoor:'<path d="M10 3H4v18h6M14 3h6v18h-6M7 9l3 3-3 3m10-6-3 3 3 3"/>',
  settings:'<path d="M3 6h3m4 0h11M3 12h10m4 0h4M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
  map:'<path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/>',
  link:'<path d="M2 12h20m-7-7 7 7-7 7"/>',

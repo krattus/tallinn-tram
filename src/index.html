@@ -61,10 +61,22 @@
     <div id="schedule"></div>
   </button>
   <div id="rightInfo" class="hud"><i data-icon="clock"></i><span id="clock"></span><i data-icon="users"></i><span id="pax"></span></div>
+  <div id="points"><div class="hud" id="scoreBox"><strong id="score">0</strong> PTS</div><div id="ledger"></div></div>
+  <div id="light" class="hud" hidden><b></b><span></span></div>
+  <div id="heckle" hidden><strong></strong><small></small></div>
+  <div id="wreck" class="hud" hidden><b></b><button id="recover" class="primary"></button></div>
   <div id="notices"><div id="notice"></div><div id="bonus"></div></div>
   <div id="bottom">
     <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="credits.txt" target="_blank" rel="noopener">Maa- ja Ruumiamet · Tallinn 3D</a></div>
     <div id="panel">
+      <div id="monitor" class="plate">
+        <div class="lcd">
+          <header><b>T3</b> <span id="runName"></span><span id="metres"></span></header>
+          <div class="train"><i></i><i></i><i></i></div>
+          <div class="telemetry"><span id="doorState"></span><span id="brakeDist"></span></div>
+          <div class="effort"><span>B</span><i></i><span>P</span></div>
+        </div>
+      </div>
       <div class="meter plate">
         <div class="dial">
           <svg viewBox="0 0 180 146" aria-hidden="true">
@@ -85,8 +97,10 @@
       <div id="centre">
         <div id="advice" class="hud"></div>
         <div id="actions" class="plate">
-          <button id="horn"><i data-icon="horn"></i><span>Bell</span><kbd>H</kbd></button>
-          <button id="doors"><i data-icon="doors"></i><span>Open doors</span><kbd>Space</kbd></button>
+          <button id="horn" title="Bell (H)"><i data-icon="horn"></i><span>Bell</span></button>
+          <button id="doors" title="Open doors (Space)" aria-label="Open doors"><i data-icon="openDoor"></i><span>Open</span></button>
+          <button id="shut" title="Close doors (Space)" aria-label="Close doors"><i data-icon="closeDoor"></i><span>Close</span></button>
+          <button id="emergency" title="Full brake (B)" aria-label="Emergency brake"><i></i><span>Brake</span></button>
         </div>
       </div>
       <div id="master" class="plate" role="slider" aria-label="Tram power and brake lever"

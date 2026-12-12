@@ -1,3 +1,4 @@
+import {signals} from './signals.js'
 import {kadriorg} from './kadriorg.js'
 import {windows} from './windows.js'
 import {shops,tondi} from './shops.js'
@@ -187,7 +188,7 @@ function district(idx){
   b.box(x,7.87,n,.77,.192,.387,0xffe3bb)
  }
  for(const s of data.crossings)if(near([s]))zebra(local,s)
- for(const s of [200,768,1980,2268,2608,2914,2950,3390,3564,3781,3930,4128,4456,4813,5147])if(near([s]))signal(local,s)
+ for(const {s} of signals)if(near([s]))signal(local,s)
  // Sample the same carriageway as the tyres, including the bridge ramps.
  for(const path of paths){
   const at=(s,d)=>{

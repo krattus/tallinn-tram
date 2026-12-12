@@ -6,7 +6,7 @@ Use Node.js 22 or later. Run `npm ci`, `npm test` and `npm run build`, then serv
 
 ## Driving
 
-Press Space to open the doors. Wait until the departure prompt and press Space to close them. During boarding, Space queues or cancels a request to close when clear. Hold W for power or S for braking. N selects neutral and B selects B8. Use C to change the view, H for the bell, R for the map and Esc or P to pause. The map on the title screen lets you choose a starting point. Automatic platform braking is enabled by default. Switch it off to use B8 and brake manually. Conductor mode handles driving between stops. The optional Driver challenges setting selects one of two objectives for each leg. There are 20 in total, with 100 bonus points per success.
+Press Space to open the doors. Wait until the departure prompt and press Space to close them. Space reverses the doors immediately, even in motion. The cab has separate open, close, bell and emergency brake controls. Passengers can shout and swear in Estonian or English. Muting preserves captions. Press X after sliding off the rails or overrunning a stop at low speed. Hold W for power or S for braking. N selects neutral and B selects B8. Use C to change the view, H for the bell, R for the map and Esc or P to pause. The map on the title screen lets you choose a starting point. Automatic platform braking is enabled by default. Switch it off to use B8 and brake manually. Conductor mode handles driving between stops. The optional Driver challenges setting selects one of two objectives for each leg. There are 20 in total, with 100 bonus points per success.
 
 ## Geography and credits
 
@@ -23,3 +23,13 @@ Font and Three.js licences are included in the build.
 ## Street detail
 
 The near and far meshes for each person and road vehicle are paired in public/street/people.bin and public/street/cars.bin. The loader in src/actors.js adds a walking rig and uses one texture atlas per set. Footpaths and business names are map-derived. Street-facing walls in public/street/elevations.json were extracted from the Tallinn city mesh. Added signs, street furniture, window frames and interiors are illustrative. See the in-game credits for model and material sources.
+
+## Arcade driving
+
+Earn up to 500 per stop based on actual service, timing and alignment. Reopening during an angry rider's protest before the doors close, then completing boarding, earns 50. Cutting off just the last runner at 82–98% earns 75, minus 10 per unserved passenger. Opening the doors at speed costs 40 every four seconds. Speeding costs 10 or 25 every two seconds, a missed stop costs 200 and derailment costs 500. Crossing a red signal costs 150. Stopping within 10 metres on red and leaving on green earns 50.
+
+The 15 lights share a simulated timetable between the controller, renderer and score logic. Full power more than 24 km/h over the limit bypasses stop assist. Lateral load is based on change of track heading and speed squared. Derailment, skid animation, light cycles and the CAF-inspired desk are simplified for play.
+
+## Local voice test on macOS
+
+Run `node tools/elevenlabs.mjs --test` to preview a short Estonian shout and a door effect. It uses ElevenLabs credits, reads the tallinn-tram-elevenlabs item from the current user's Keychain, and stores the two MP3 files in the ignored audio-preview directory. A completed sample is skipped on repeat runs. The game does not need an API key or call ElevenLabs. Review the clips before including them in a release.

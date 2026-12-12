@@ -10,6 +10,7 @@ export class AudioCab{
    let buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),raw=buf.getChannelData(0)
    for(let i=0;i<raw.length;i++)raw[i]=Math.random()*2-1
    this.noise=buf
+   this.soundFile('heckle/shut.mp3')
    this.rail=this.source('noise',290);this.motor=this.source('triangle',90);this.wind=this.source('noise',1500);this.engine=this.source('sine',170)
 
  }
@@ -40,10 +41,26 @@ export class AudioCab{
  }
  open(closing){
    this.tone(closing?1047:880,.5,.18);this.tone(closing?784:1175,.6,.17,.25)
-   this.tone(1350,.94,.13,.26,'noise',.26);this.tone(127,.24,.18,1.04,'triangle')
+   this.doorSound?.stop();this.doorSound=null
+   if(closing&&this.ac&&!this.mute){
+     const began=this.ac.currentTime
+     this.soundFile('heckle/shut.mp3').then(buffer=>{
+       if(!buffer||this.mute||!this.enabled||this.doorStart!==began)return
+       const node=this.ac.createBufferSource(),amp=this.ac.createGain()
+       amp.gain.value=.86;node.buffer=buffer;node.connect(amp);amp.connect(this.volume)
+       this.doorSound=node
+       node.start()
+     })
+     this.doorStart=began
+   }else{
+     this.doorStart=null
+     this.tone(1350,.94,.13,.26,'noise',.26);this.tone(127,.24,.18,1.04,'triangle')
+   }
  }
- loadClip(lang,i){
-   const path='pa/'+lang+'-'+i+'.mp3'
+ loadClip(lang,i,dir='pa'){
+   return this.soundFile(dir+'/'+lang+'-'+i+'.mp3')
+ }
+ soundFile(path){
    if(!this.clips.has(path)){
      const clip=fetch(path).then(r=>{
        if(!r.ok)throw Error('Announcement unavailable')
@@ -64,6 +81,26 @@ export class AudioCab{
    this.epoch++
    for(const node of this.playing)node.stop()
    this.playing=[]
+ }
+ async heckle(kind,i){
+   this.stopSpeech()
+   if(!this.ac||this.mute||!this.enabled)return
+   const epoch=this.epoch
+   const buffer=await this.loadClip(this.speech==='en'?'en':'et',kind+'-'+i,'heckle')
+   if(!buffer||epoch!==this.epoch||!this.enabled||this.mute)return
+   const node=this.ac.createBufferSource(),amp=this.ac.createGain()
+   node.buffer=buffer;node.playbackRate.value=.98+Math.random()*.055
+   amp.gain.value=1.48;node.connect(amp);amp.connect(this.volume)
+   this.playing.push(node)
+   node.onended=()=>{this.playing=this.playing.filter(n=>n!==node)}
+   node.start()
+ }
+ impact(){
+   this.tone(3500,1.2,.21,0,'noise',.06)
+   for(const t of [0,.28,.55]){
+     this.tone(140,1.2,.73,t,'noise');this.tone(63,.58,.25,t,'triangle')
+     this.tone(988+t*350,.6,.065,t,'sawtooth')
+   }
  }
  async speak(g,preview=false){
    this.stopSpeech()
@@ -87,7 +124,7 @@ export class AudioCab{
  }
  set(enabled){
    this.enabled=enabled
-   if(!enabled||this.mute)this.stopSpeech()
+   if(!enabled||this.mute){this.stopSpeech();this.doorSound?.stop();this.doorSound=null;this.doorStart=null}
    if(this.ac)this.volume.gain.setTargetAtTime(enabled&&!this.mute?.62:0,this.ac.currentTime,.03)
  }
  drive(g,other){
@@ -97,7 +134,7 @@ export class AudioCab{
    set(this.rail.amp.gain,.018+.48*k);set(this.rail.f.frequency,172+560*k)
    set(this.motor.o.frequency,58+132*k);set(this.motor.amp.gain,.014+.09*k)
    set(this.engine.o.frequency,120+470*k);set(this.engine.amp.gain,Math.max(0,g.action)*.031)
-   set(this.wind.amp.gain,.085*k+.62*Math.max(0,1-other/63))
+   set(this.wind.amp.gain,(.085+g.door*.46)*k+.62*Math.max(0,1-other/63))
    if(g.s-this.last>23&&g.v>1){
     this.last=g.s
     for(let d of [0,.12]){this.tone(175,.145,.19*k,d,'noise');this.tone(72,.16,.08*k,d,'triangle')}
