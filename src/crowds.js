@@ -10,6 +10,28 @@ const stops=returnStops.slice(1,-1).map(([,s])=>{
  const [x,n]=point(s,back)
  return {s,x,n}
 })
+
+// Follow the two sides of a narrow loop with a half-circle at each end.
+// Distance is in metres along the loop, including both turns.
+const radius=.36
+export const footpaths=locations.walks.map(([s,[x,n],[endX,endN]])=>{
+ const dx=endX-x,dn=endN-n,length=Math.hypot(dx,dn)
+ const straight=length-2*radius
+ return {s,x,n,ux:dx/length,un:dn/length,yaw:Math.atan2(dx,-dn),
+         straight,half:straight+Math.PI*radius}
+})
+export function walkAt(path,distance){
+ const {x,n,ux,un,yaw,straight,half}=path
+ const q=distance%(2*half),backward=q>=half
+ const u=backward?q-half:q
+ const turn=Math.max(0,u-straight)/radius
+ const forward=Math.min(u,straight)+radius*Math.sin(turn)
+ const along=radius+(backward?straight-forward:forward)
+ const across=(backward?-1:1)*radius*Math.cos(turn)
+ // People face local +Z. Map north points towards world -Z.
+ return {x:x+ux*along+un*across,n:n+un*along-ux*across,
+         yaw:yaw+(backward?Math.PI:0)+turn}
+}
 export function crowds(scene){
  const r=rand(69),create=i=>{
   const body=human((i*7+3)%15,r())
@@ -60,25 +82,23 @@ export function crowds(scene){
   // Keep the same pedestrian on each footpath as the camera passes.
   const busy=new Set()
   for(const actor of pedestrians){
-   if(actor.path&&Math.abs(actor.path[0]-g.s)<170)busy.add(actor.path)
+   if(actor.path&&Math.abs(actor.path.s-g.s)<170)busy.add(actor.path)
    else {actor.path=null;actor.body.visible=false}
   }
-  for(const path of locations.walks){
-   if(Math.abs(path[0]-g.s)>164||busy.has(path))continue
+  for(const path of footpaths){
+   if(Math.abs(path.s-g.s)>164||busy.has(path))continue
    const free=pedestrians.find(p=>!p.path)
    if(!free)break
    free.path=path
   }
   for(const {path,body,phase,turn} of pedestrians){
    if(!path)continue
-   const [,a,b]=path,dx=b[0]-a[0],dn=b[1]-a[1],len=Math.hypot(dx,dn)
-   const q=(clock*(1.24+turn*.48)+phase*8)%(2*len),z=q<len?q:2*len-q
-   const e=a[0]+dx*z/len,N=a[1]+dn*z/len
+   const travel=clock*(1.24+turn*.48)
+   const {x:e,n:N,yaw}=walkAt(path,travel+phase*8)
    body.visible=true
    body.position.set(e,groundAt(e,N)-.095,-N)
-   const f=clamp((q-len+.36)/.72,0,1)-clamp((q-2*len+.36)/.72,0,1)+.5-clamp(q/.72+.5,0,1)
-   body.rotation.y=Math.atan2(dx,-dn)+Math.PI*f
-   body.userData.pose(clock,phase+q*5.72,.94,Math.hypot(x-e,n-N))
+   body.rotation.y=yaw
+   body.userData.pose(clock,phase+travel*5.72,.94,Math.hypot(x-e,n-N))
   }
  }
 }

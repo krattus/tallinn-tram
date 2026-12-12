@@ -122,3 +122,22 @@ for(const [name,total] of [['people',15],['cars',6]]){
  })
  console.log('Checked both levels of detail for',total,name,'models')
 }
+
+// Verify every walking loop in world coordinates, including the return leg,
+// entry to each turn, and the frame where the loop wraps.
+import {footpaths,walkAt} from './src/crowds.js'
+assert(footpaths.length>200)
+for(const path of footpaths){
+ const {s,straight,half}=path,lap=2*half,step=.02
+ assert(straight>0&&Number.isFinite(half))
+ function check(d){
+  const a=walkAt(path,d),b=walkAt(path,d+step)
+  const dx=b.x-a.x,dz=a.n-b.n,moved=Math.hypot(dx,dz)
+  assert(Math.abs(moved-step)<.00001,'Stalled or discontinuous walk near '+s)
+  const alignment=(dx*Math.sin(a.yaw)+dz*Math.cos(a.yaw))/moved
+  assert(alignment>.999,'Sideways or backward walk near '+s)
+ }
+ for(let d=0;d<lap;d+=.1)check(d)
+ for(let d of [straight,half,half+straight,lap])check(d-step/2)
+}
+console.log('Checked facing direction and continuous movement on',footpaths.length,'walking loops')
